@@ -4,8 +4,8 @@
   "library": {
     "repository": "https://github.com/ThorFuchs/Swift-SQLite",
     "tag": "1.3.0",
-    "commit": "PENDING-TAG",
-    "tree": "PENDING-TAG",
+    "commit": "06b09c2592feaedb41ebe8f58024e0541a6a3430",
+    "tree": "06837b54ae27f0099bba6e7e879fccb9b0a067fa",
     "products": [
       "SQLiteSwift",
       "SQLiteSwiftModels",
