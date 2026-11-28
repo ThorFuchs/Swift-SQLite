@@ -6,7 +6,7 @@ description: "Integrate ThorFuchs/Swift-SQLite (module SQLiteSwift) into Swift c
 # Swift-SQLite consumer integration
 
 Help the developer implement and test their requested consumer behavior.
-This is kit 0.4.0, with recipes for released library **1.2.0**.
+This is kit 0.5.0, with recipes for released library **1.3.0**.
 The kit version is independent of the library version.
 It adds instructions and examples, without changing the library.
 
@@ -23,7 +23,7 @@ and products actually imported by the affected target.
 Match `https://github.com/ThorFuchs/Swift-SQLite.git`. Its module is `SQLiteSwift`.
 `import SQLite` is a different package (stephencelis/SQLite.swift); GRDB, Core Data,
 SwiftData and `SQLite3` are other tools. Do not mix their APIs into this one.
-If the dependency is absent, add it with `from: "1.2.0"` for a new integration,
+If the dependency is absent, add it with `from: "1.3.0"` for a new integration,
 unless the user chose otherwise.
 Preserve an existing requirement unless its change is part of the request.
 
@@ -42,6 +42,7 @@ version reference before you use an API, and never upgrade silently.
 | Typed records, strict codecs, versioned snapshots, conditional writes, batches, a change stream | SQLiteSwiftModels |
 | A main-actor, observable editing context with conflict handling and live queries (apps) | SQLiteSwiftModelContext |
 | Metrics, tracing, logs and a lifecycle service on a server (each behind a package trait) | SQLiteSwiftServer |
+| Record columns holding exact Swift-JSON values or `Codable` types as JSON (trait `SwiftJSON`) | SQLiteSwiftJSON |
 
 Add only the products the target uses and import them explicitly.
 SQLiteSwiftTesting belongs in test targets, never in shipping code.
@@ -81,6 +82,17 @@ limit behavior.
 - Compare-and-set and record writes return conflicts as values (`conflict`,
   `guardFailed`, `missing`). Handle each case; don't treat them as errors or
   overwrite without an expectation.
+
+## JSON
+
+- Store documents as JSONB (`jsonb(?)`, column `CHECK (json_valid(col, 8))`) or as
+  JSON text; query with `col ->> '$.path'`, `json_each` for arrays, and index a path
+  (`CREATE INDEX … (col ->> '$.status')`). Bind every value.
+- Prefer typed predicates (`.equals("body", path: "$.status", "open")`,
+  `.contains("body", path: "$.tags", "swift")`) wherever a `SQLitePredicate` is
+  accepted. Paths allow only `$`, `.name` and `[index]`; never build a path from input.
+- For record columns use `SQLiteSwiftJSON` (`.jsonText`, `.json(T.self)`) with the
+  `SwiftJSON` trait. Keep canonical bytes as a BLOB when hashes or signatures need them.
 
 ## Operating on a server
 

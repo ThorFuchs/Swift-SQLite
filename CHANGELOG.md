@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Developer kit 0.5.0: pinned to library 1.3.0; two JSON recipes (JSON in SQL,
+  typed JSON predicates), a JSON section and the `SQLiteSwiftJSON` product in the
+  skill, and a JSON evaluation case.
+
 ## 1.3.0 — 2026-11-28
 
 JSON. Everything is additive: `Scripts/check-api.sh` against 1.2.0 reports no
