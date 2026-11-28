@@ -481,6 +481,61 @@ func customSQL() async throws {
     await database.close()
 }
 
+// RECIPE json-sql
+let documentMigrations = [
+    SQLiteMigration(version: 1, name: "docs", sql: """
+        CREATE TABLE docs (id INTEGER PRIMARY KEY, body BLOB NOT NULL CHECK (json_valid(body, 8)));
+        CREATE INDEX docs_status ON docs (body ->> '$.status');
+        """)
+]
+
+func jsonInSQL() async throws {
+    let database = try await SQLiteDatabase.open(.inMemory(), migrations: documentMigrations)
+    try await database.write { tx throws(SQLiteError) in
+        for json in [#"{"status":"open","tags":["swift"],"n":9007199254740993}"#, #"{"status":"done","tags":[]}"#] {
+            try tx.execute("INSERT INTO docs (body) VALUES (jsonb(?))", [.text(json)])  // bound, never pasted
+        }
+    }
+    let (open, tagged, n) = try await database.read { tx throws(SQLiteError) in
+        (try tx.query("SELECT id FROM docs WHERE body ->> '$.status' = ?", ["open"]),
+         try tx.query("SELECT DISTINCT d.id FROM docs d, json_each(d.body, '$.tags') t WHERE t.value = ?", ["swift"]),
+         try tx.scalar("SELECT body ->> '$.n' FROM docs WHERE id = 1"))
+    }
+    try check("json-path-filter", open.count == 1)
+    try check("json-array-search", tagged.count == 1)
+    try check("json-exact-integer", n == .integer(9_007_199_254_740_993))
+    await database.close()
+}
+
+// RECIPE json-predicates
+func jsonPredicates() async throws {
+    let database = try await SQLiteDatabase.open(.inMemory(), migrations: documentMigrations)
+    try await database.write { tx throws(SQLiteError) in
+        for json in [#"{"status":"open","tags":["swift","sqlite"],"n":3}"#, #"{"status":"open","tags":["web"],"n":1}"#,
+                     #"{"status":"done","tags":["swift"],"n":5}"#] {
+            try tx.execute("INSERT INTO docs (body) VALUES (jsonb(?))", [.text(json)])
+        }
+    }
+    // A checked path literal, so the index on '$.status' is used; values are bound.
+    let filter: SQLitePredicate = .and([
+        .equals("body", path: "$.status", "open"),
+        .contains("body", path: "$.tags", "swift"),
+        .greaterThan("body", path: "$.n", 2),
+    ])
+    let page = try await database.read { tx throws(SQLiteError) in
+        try tx.queryPage(table: "docs", columns: ["id"], keyColumns: ["id"], filter: filter, limit: 10)
+    }
+    try check("json-predicates", try page.rows.map { try $0.integer(0) } == [1])
+    let unsafe = await sqliteError {
+        try await database.read { tx throws(SQLiteError) in
+            try tx.queryPage(table: "docs", columns: ["id"], keyColumns: ["id"],
+                             filter: .equals("body", path: "$.a'b", "x"), limit: 10)
+        }
+    }
+    try check("json-path-checked", unsafe?.code == .invalidArgument)
+    await database.close()
+}
+
 @main
 enum SwiftSQLiteKit {
     static func main() async throws {
@@ -504,6 +559,8 @@ enum SwiftSQLiteKit {
         try await liveRecords()
         try await resumeAfterRestart()
         try await customSQL()
+        try await jsonInSQL()
+        try await jsonPredicates()
         print("KIT_RECIPES all passed")
     }
 }

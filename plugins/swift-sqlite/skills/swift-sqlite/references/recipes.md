@@ -27,9 +27,11 @@ imports all four products for acceptance; a real target imports only what it use
 | live-records / liveRecords | 1.2 | SQLiteSwift, SQLiteSwiftModels | The current result first; a change outside the filter emits nothing; a matching insert emits the new result |
 | resume-after-restart / resumeAfterRestart | 1.2 | SQLiteSwift, SQLiteSwiftModels | After closing and reopening, `subscribe(after:)` delivers exactly the batches after the persisted sequence |
 | custom-sql / customSQL | 1.2 | SQLiteSwift, SQLiteSwiftModels | A join with a bound value and its own ordering maps to records by column name |
+| json-sql / jsonInSQL | 1.3 | SQLiteSwift | JSONB storage with a validity check, path filter, `json_each` array search, an exact integer above 2^53 |
+| json-predicates / jsonPredicates | 1.3 | SQLiteSwift | Typed path predicates (`equals`, `contains`, `greaterThan`) in a keyset page; an unsafe path is refused |
 
 Copy the asset consumer into a fresh directory outside a library checkout before
-running it. It resolves public HTTPS exact 1.2.0 and writes `Package.resolved` and
+running it. It resolves public HTTPS exact 1.3.0 and writes `Package.resolved` and
 `.build` there. Run it in Debug and Release (`swift run -c release Consumer`);
 failed checks throw and exit nonzero. A printed line is not the acceptance
 predicate; the exit status is.
