@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- `SQLiteCodec<JSON>.canonicalJSON` (trait `SwiftJSON`): RFC 8785 canonical bytes
+  as a BLOB, so equal JSON values give equal bytes for hashes, signatures, content
+  addresses and deduplication. Writing refuses numbers that canonical JSON can't
+  spell exactly; reading refuses bytes that aren't canonical. The `SwiftJSON` trait
+  now requires Swift-JSON 1.10.0, which ships `JSONCanonicalWriter`.
+
 ### Changed
 
 - Developer kit 0.5.0: pinned to library 1.3.0; two JSON recipes (JSON in SQL,
