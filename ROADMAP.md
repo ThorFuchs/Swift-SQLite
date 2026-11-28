@@ -1,11 +1,12 @@
 # Swift-SQLite roadmap
 
-Status: updated 23 November 2026. **1.0.0** (stable API, model layer, public polish),
+Status: updated 28 November 2026. **1.0.0** (stable API, model layer, public polish),
 **1.1.0** (operating it on a server: backups, maintenance, observation hooks,
-server bridges as traits, fault injection, migration checksums) and **1.2.0** (the
+server bridges as traits, fault injection, migration checksums), **1.2.0** (the
 model layer on the server: async live results, a resumable change stream, records
-from custom SQL, `Observations`) are released. Next: the opt-in profiles, by
-consumer demand.
+from custom SQL, `Observations`) and **1.3.0** (JSON: tested SQL functions, Swift-JSON
+codecs, typed JSON predicates) are released. Next: the opt-in profiles, by consumer
+demand.
 Original proposal: 12 November 2026. It extends the 0.1.0 scope (ADR-0004 phase C
 requirements from MCP-Server) with what we learned from the Content Collections
 compatibility brief of 12 November 2026. Versions are targets, not commitments.
@@ -69,7 +70,8 @@ force a break lands first.
 | 1.0.0 | Tagged with a GitHub Release once 0.9.0 has been validated by MCP-Server-Core without API changes | released (tag `1.0.0`); Core validated 0.9.0 green with only its pin changed |
 | 1.1.0 | Operate it on a server: online backup, `VACUUM INTO`, integrity checks, explicit maintenance, dependency-free instrumentation hooks, public fault injection, migration checksums, FTS5 on Linux; server bridges as package traits | released (tag `1.1.0`) |
 | 1.2.0 | The model layer on the server: an async live query without the main actor, a resumable change stream, `Observations` support, records from custom SQL (the Swift-JSON codec is deferred) | released (tag `1.2.0`) |
-| 1.3.0+ | Opt-in profiles (rollback store, read-only source and image, confinement, lock file), scheduled when a consumer needs them | by demand |
+| 1.3.0 | JSON: SQLite's JSON functions tested on every platform, Swift-JSON codecs for records (trait `SwiftJSON`), typed JSON predicates with index-friendly paths | released (tag `1.3.0`) |
+| Later | Opt-in profiles (rollback store, read-only source and image, confinement, lock file), scheduled when a consumer needs them | by demand |
 | Later | One isolated engine everywhere, gated by a probe; the modern-Swift watch list | probe first |
 
 ## Phases
@@ -200,7 +202,7 @@ Adopt when stable and useful, not before:
 - A macro companion package for record descriptors, once the hand-written API has
   proven itself in use.
 
-### 1.3.0+ (was 0.3.0, then 1.1.0): profiles for durable single-writer stores and safe reading
+### By demand (was 0.3.0, then 1.1.0, then 1.3.0+): profiles for durable single-writer stores and safe reading
 
 Scheduled when a consumer (first Content-Collections) needs them.
 
