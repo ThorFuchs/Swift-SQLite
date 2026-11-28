@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — 2026-11-28
+
+JSON. Everything is additive: `Scripts/check-api.sh` against 1.2.0 reports no
+breaking change, defaults are unchanged, and the Swift-JSON codecs live behind the
+opt-in `SwiftJSON` trait, so without it the dependency graph stays empty. Upgrading
+from 1.2.0 needs no code change.
 
 ### Added
 
