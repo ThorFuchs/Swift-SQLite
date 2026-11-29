@@ -32,6 +32,24 @@ public enum SQLiteSynchronous: String, Sendable, Hashable {
     }
 }
 
+/// How a file database journals its writes.
+///
+/// A struct rather than an enum, so modes can be added in minor releases.
+public struct SQLiteJournalMode: Sendable, Hashable, CustomStringConvertible {
+    let pragmaValue: String
+
+    /// `PRAGMA journal_mode=WAL`, the default: readers and the writer don't block each
+    /// other; the `-wal` and `-shm` files live next to the database.
+    public static let wal = SQLiteJournalMode(pragmaValue: "wal")
+
+    /// `PRAGMA journal_mode=DELETE`: a rollback journal that exists only during a
+    /// write and is deleted at commit. No sidecar files between writes, and the file
+    /// stays self-contained. Requires `readerCount == 0`.
+    public static let delete = SQLiteJournalMode(pragmaValue: "delete")
+
+    public var description: String { pragmaValue }
+}
+
 /// The iOS data-protection class for the database, WAL and shared-memory files.
 ///
 /// It is passed to SQLite's `SQLITE_OPEN_FILEPROTECTION_*` open flags. It applies on
@@ -159,7 +177,8 @@ public struct SQLiteOperationLimits: Sendable, Hashable {
 /// How to open a database.
 ///
 /// The default is a file database in WAL mode with one writer connection and four
-/// reader connections, `synchronous=FULL` and a 5-second busy timeout.
+/// reader connections, `synchronous=FULL` and a 5-second busy timeout. For a private
+/// single-writer store in rollback mode, use ``rollbackStore(path:)``.
 public struct SQLiteConfiguration: Sendable {
     /// Where the database lives.
     public enum Storage: Sendable, Hashable {
@@ -175,6 +194,10 @@ public struct SQLiteConfiguration: Sendable {
     public var readerCount: Int
     /// The `synchronous` setting. Default ``SQLiteSynchronous/full``.
     public var synchronous: SQLiteSynchronous
+    /// The journal mode of a file database, applied at open and read back; a mismatch
+    /// throws ``SQLiteError/Code/settingMismatch`` and never falls back to another
+    /// mode. Default ``SQLiteJournalMode/wal``. Ignored for in-memory databases.
+    public var journalMode: SQLiteJournalMode
     /// How long a statement waits for a lock before failing with ``SQLiteError/Code/busy``.
     /// Default 5 seconds; at most 10 minutes.
     public var busyTimeout: Duration
@@ -217,6 +240,7 @@ public struct SQLiteConfiguration: Sendable {
         self.storage = .file(path: path)
         self.readerCount = 4
         self.synchronous = .full
+        self.journalMode = .wal
         self.busyTimeout = .seconds(5)
         self.limits = SQLiteLimits()
         self.foreignKeys = true
@@ -245,6 +269,23 @@ public struct SQLiteConfiguration: Sendable {
         return configuration
     }
 
+    /// A private single-writer store in rollback mode, for example a staging database
+    /// that is sealed into a portable file later.
+    ///
+    /// One connection, `journal_mode=DELETE`, `synchronous=EXTRA` (the directory is
+    /// also synced when the journal is deleted), `F_FULLFSYNC` on Apple platforms and
+    /// the default 5-second busy timeout. Every setting is read back at open; the
+    /// store never falls back to WAL. Change other settings on the returned value as
+    /// usual.
+    public static func rollbackStore(path: String) -> SQLiteConfiguration {
+        var configuration = SQLiteConfiguration(path: path)
+        configuration.readerCount = 0
+        configuration.journalMode = .delete
+        configuration.synchronous = .extra
+        configuration.appleFullFSync = true
+        return configuration
+    }
+
     /// A private in-memory database (single connection).
     public static func inMemory() -> SQLiteConfiguration {
         var configuration = SQLiteConfiguration(path: ":memory:")
@@ -266,6 +307,9 @@ public struct SQLiteConfiguration: Sendable {
         }
         guard busyTimeout >= .zero, busyTimeout <= .seconds(600) else {
             throw .invalidConfiguration("busyTimeout must be in 0...600 seconds")
+        }
+        if journalMode == .delete, case .file = storage, readerCount != 0 {
+            throw .invalidConfiguration("journalMode .delete requires readerCount == 0")
         }
         guard walAutoCheckpointPages >= 0 else {
             throw .invalidConfiguration("walAutoCheckpointPages must not be negative")

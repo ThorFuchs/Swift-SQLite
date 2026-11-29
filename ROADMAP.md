@@ -247,9 +247,8 @@ journal-mode change, plus a default-deny policy for what SQL may do.
      - `.immutable`: a standalone file that nobody changes while it is open. It must
        be in rollback mode (header bytes 18/19); there is no locking and no sidecar.
        The mode is set by the API, never by a URI the caller passes.
-   - The API is a sketch until review. It reuses `SQLiteTransaction` reads if a
-     confined transaction can be expressed without a new type; otherwise a narrow
-     read-only transaction type. The 1.x compatibility contract applies either way.
+   - Built (#46): it reuses `SQLiteTransaction` for reads, with one connection per
+     source.
 2. **`SQLiteConfinement`: a reusable default-deny policy.**
    - It combines the read-only open, `SQLITE_DBCONFIG_DEFENSIVE`,
      `trusted_schema=OFF`, `query_only=ON`, `temp_store=MEMORY`, a finite
@@ -269,11 +268,13 @@ journal-mode change, plus a default-deny policy for what SQL may do.
      (sidecars, temp files), where temporary storage goes, and what confinement
      does and does not protect against. It is no sandbox for a hostile process
      with file access.
+   - Built (#46), with the new error code `notAuthorized`.
 3. **Rollback-store profile for artifact production.** For a private single-writer
    staging database: `SQLiteConfiguration.rollbackStore(path:)` with
    `journal_mode=DELETE`, `synchronous=EXTRA`, Apple `fullfsync` where supported,
    one connection and finite busy handling. Every effective setting is verified by
-   readback, with no fallback to WAL.
+   readback, with no fallback to WAL. Built, with `SQLiteConfiguration.journalMode`;
+   tested with a commit fault and reopen, and a hot-journal recovery.
 4. **Sealing a portable artifact: investigate, then add only what is missing.**
    Check whether `backup(to:)`, `vacuum(into:)`, `integrityCheck()` and
    `SQLiteFileIdentity` are enough to seal a self-contained, non-WAL database that
