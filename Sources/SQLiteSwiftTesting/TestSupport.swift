@@ -11,7 +11,7 @@ import Glibc
 import Musl
 #endif
 
-/// A clock that only moves when told to. Inject it as ``SQLiteConfiguration/clock``.
+/// A clock that only moves when told to. Inject it as `SQLiteConfiguration.clock`.
 public final class SQLiteManualClock: SQLiteClock {
     private let current: SQLiteLocked<SQLiteTimestamp>
 

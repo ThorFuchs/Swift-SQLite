@@ -8,7 +8,7 @@ set -eu
 cd "$(dirname "$0")/.."
 # Use docc from PATH, or the one in the active Xcode toolchain.
 DOCC="${DOCC:-$(command -v docc || xcrun --find docc)}"
-MODULES="${*:-SQLiteSwift SQLiteSwiftModels SQLiteSwiftModelContext SQLiteSwiftServer SQLiteSwiftJSON}"
+MODULES="${*:-SQLiteSwift SQLiteSwiftModels SQLiteSwiftModelContext SQLiteSwiftServer SQLiteSwiftJSON SQLiteSwiftTesting}"
 # Every public declaration needs a doc comment; DocC itself doesn't check that.
 python3 Scripts/check-doc-comments.py
 rm -rf .build/docs/symbols
