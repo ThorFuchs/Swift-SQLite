@@ -40,6 +40,38 @@ extension SQLiteCodec where Value == JSON {
             })
     }
 
+    /// A JSON value as RFC 8785 canonical bytes (a BLOB): equal values give equal
+    /// bytes, so the column can be hashed, signed, used as a content address or
+    /// compared byte for byte.
+    ///
+    /// Writing refuses a number whose canonical spelling would change its exact
+    /// value (RFC 8785 spells numbers as binary64; `9007199254740993` can't be
+    /// written exactly), with `invalidArgument`. Reading refuses bytes that aren't
+    /// valid JSON or aren't canonical, naming the column. SQLite's JSON functions
+    /// read the column too, as JSON text in a BLOB.
+    public static var canonicalJSON: SQLiteCodec<JSON> {
+        SQLiteCodec(
+            storage: "BLOB (RFC 8785 canonical JSON)",
+            encode: { (value) throws(SQLiteError) in
+                .blob(try writeJSON { try JSONCanonicalWriter().write(value) })
+            },
+            decode: { (stored) throws(CodecFailure) in
+                guard case .blob(let bytes) = stored else {
+                    if case .null = stored { throw CodecFailure("NULL in a non-optional canonical JSON column") }
+                    throw CodecFailure("expected a canonical JSON BLOB, found \(stored.kind.rawValue)")
+                }
+                let value: JSON
+                switch parsed(bytes) {
+                case .success(let parsedValue): value = parsedValue
+                case .failure(let failure): throw CodecFailure(failure.reason)
+                }
+                guard let canonical = try? JSONCanonicalWriter().write(value), Array(canonical) == bytes else {
+                    throw CodecFailure("the bytes are valid JSON but not RFC 8785 canonical")
+                }
+                return value
+            })
+    }
+
 }
 
 extension SQLiteCodec where Value: Codable & Sendable {

@@ -39,11 +39,24 @@ struct Profile: SQLiteRecord {
     }
 }
 
+struct Document: SQLiteRecord {
+    var id: String
+    var body: JSON
+
+    static let idColumn = SQLiteColumn("id", \Document.id, .text)
+    static let bodyColumn = SQLiteColumn("body", \Document.body, .canonicalJSON)
+    static let descriptor = SQLiteRecordDescriptor(table: "documents", key: idColumn, columns: bodyColumn) {
+        row throws(SQLiteError) in
+        Document(id: try row.value(idColumn), body: try row.value(bodyColumn))
+    }
+}
+
 let jsonMigrations = [
     SQLiteMigration(version: 1, name: "events", sql: """
         CREATE TABLE events (id TEXT PRIMARY KEY, payload, revision INTEGER NOT NULL, incarnation BLOB NOT NULL);
         CREATE INDEX events_status ON events (payload ->> '$.status');
         CREATE TABLE profiles (id INTEGER PRIMARY KEY, settings, revision INTEGER NOT NULL, incarnation BLOB NOT NULL);
+        CREATE TABLE documents (id TEXT PRIMARY KEY, body, revision INTEGER NOT NULL, incarnation BLOB NOT NULL);
         """)
 ]
 
@@ -117,6 +130,57 @@ struct JSONCodecTests {
                 }
             }
             #expect(error != nil)
+        }
+    }
+
+    @Test("Canonical JSON: equal values give equal bytes, and they round-trip")
+    func canonicalBytes() async throws {
+        try await withDatabase { database in
+            let a = Document(id: "a", body: try JSON.parse(#"{"b":2,"a":[1,"x"],"c":{"z":true,"y":null}}"#))
+            let b = Document(id: "b", body: try JSON.parse(#"{ "c": {"y": null, "z": true}, "a": [1, "x"], "b": 2 }"#))
+            try await database.write { (tx) throws(SQLiteError) in
+                _ = try tx.insert(a)
+                _ = try tx.insert(b)
+            }
+            let (bytesA, bytesB, sameHash, stored) = try await database.read { (tx) throws(SQLiteError) in
+                (try tx.scalar("SELECT body FROM documents WHERE id = 'a'"),
+                 try tx.scalar("SELECT body FROM documents WHERE id = 'b'"),
+                 try tx.scalar("SELECT count(DISTINCT body) FROM documents"),
+                 try tx.fetch(Document.self, id: "a"))
+            }
+            #expect(bytesA == bytesB)                                       // byte-identical
+            #expect(bytesA == .blob(Array(#"{"a":[1,"x"],"b":2,"c":{"y":null,"z":true}}"#.utf8)))
+            #expect(sameHash == .integer(1))                                // one distinct value
+            #expect(stored?.value == a)
+            let viaSQL = try await database.read { (tx) throws(SQLiteError) in
+                try tx.scalar("SELECT body ->> '$.b' FROM documents WHERE id = 'a'")
+            }
+            #expect(viaSQL == .integer(2))                                  // JSON functions still work
+        }
+    }
+
+    @Test("Canonical JSON is exact: an unrepresentable number is refused on write")
+    func canonicalExactness() async throws {
+        try await withDatabase { database in
+            let tooPrecise = Document(id: "n", body: try JSON.parse(#"{"n":9007199254740993}"#))
+            let error = await caught { try await database.write { (tx) throws(SQLiteError) in _ = try tx.insert(tooPrecise) } }
+            #expect(error?.code == .invalidArgument)
+            let count = try await database.read { (tx) throws(SQLiteError) in try tx.scalar("SELECT count(*) FROM documents") }
+            #expect(count == .integer(0))
+        }
+    }
+
+    @Test("Canonical JSON refuses stored bytes that aren't canonical, naming the column")
+    func canonicalRefusesNonCanonical() async throws {
+        try await withDatabase { database in
+            for bytes in [#"{"b":1,"a":2}"#, #"{ "a": 1 }"#, #"{"a":"#] {
+                try await database.write { (tx) throws(SQLiteError) in
+                    try tx.execute("DELETE FROM documents")
+                    try tx.executeRaw("INSERT INTO documents VALUES ('x', ?, 1, randomblob(16))", [.blob(Array(bytes.utf8))])
+                }
+                let error = await caught { try await database.read { (tx) throws(SQLiteError) in try tx.fetch(Document.self, id: "x") } }
+                #expect(error?.code == .invalidStoredValue && error?.column == "body", "\(bytes)")
+            }
         }
     }
 

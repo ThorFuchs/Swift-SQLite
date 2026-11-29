@@ -12,7 +12,7 @@ the package adds no dependencies:
 // target: .product(name: "SQLiteSwiftJSON", package: "Swift-SQLite")
 ```
 
-Two codecs plug into `SQLiteColumn`:
+Three codecs plug into `SQLiteColumn`:
 
 ```swift
 struct Event: SQLiteRecord {
@@ -31,6 +31,15 @@ functions work on the columns: filter with `payload ->> '$.status' = ?`, search
 arrays with `json_each`, and index a path. Records come back through
 `fetchAll(_:sql:_:)` or the usual reads. An index on a path also makes SQLite refuse
 malformed JSON on write.
+
+When the bytes themselves matter (a hash, a signature, a content address,
+deduplication), use `.canonicalJSON`: it stores RFC 8785 canonical bytes as a BLOB,
+so equal values give equal bytes. Writing refuses a number whose canonical spelling
+would change its exact value; reading refuses bytes that aren't canonical.
+
+```swift
+static let bodyColumn = SQLiteColumn("body", \Document.body, .canonicalJSON)
+```
 
 Reading is strict: invalid JSON, a JSONB BLOB written by SQL, or NULL in a
 non-optional column throws `invalidStoredValue` naming the column. Use
