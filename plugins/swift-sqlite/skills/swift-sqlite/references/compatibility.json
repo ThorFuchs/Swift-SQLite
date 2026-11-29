@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "kit_version": "0.6.0",
+  "kit_version": "0.7.0",
   "library": {
     "repository": "https://github.com/ThorFuchs/Swift-SQLite",
-    "tag": "1.4.0",
-    "commit": "cc534b66975a37dacbb5837202ee88ddd8a2d3a9",
-    "tree": "0e8682cd1698879faa03752a3507ee7897bec971",
+    "tag": "1.5.0",
+    "commit": "45c96db3d0d5b8dbccd14aa801c369d1dae5d7c4",
+    "tree": "acd156fb7f97dd690b523961b37aba5105b326ab",
     "products": [
       "SQLiteSwift",
       "SQLiteSwiftModels",
@@ -48,7 +48,8 @@
     "custom-sql",
     "json-sql",
     "json-predicates",
-    "canonical-json"
+    "canonical-json",
+    "sealed-source"
   ],
   "qualification": "Every recipe compiles and runs in Debug and Release against the tag (Scripts/run_kit_recipes.sh --tag) and against every pull request's checkout in CI. Another release is not qualified by this map."
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Developer kit 0.7.0: pinned to library 1.5.0; a sealed-source recipe (seal a
+  rollback store with `vacuum(into:)`, read it as a confined immutable
+  `SQLiteSource`), a "Reading a file you don't own" section and the 1.5.0 row in
+  the skill, and a sealed-artifact evaluation case.
+
 ## 1.5.0 — 2026-11-29
 
 Confined read-only acquisition and a rollback-store profile, requested and qualified

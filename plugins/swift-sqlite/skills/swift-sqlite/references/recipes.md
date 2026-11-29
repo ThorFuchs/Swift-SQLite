@@ -30,9 +30,10 @@ imports every product (with the `SwiftJSON` trait) for acceptance; a real target
 | json-sql / jsonInSQL | 1.3 | SQLiteSwift | JSONB storage with a validity check, path filter, `json_each` array search, an exact integer above 2^53 |
 | json-predicates / jsonPredicates | 1.3 | SQLiteSwift | Typed path predicates (`equals`, `contains`, `greaterThan`) in a keyset page; an unsafe path is refused |
 | canonical-json / canonicalJSON | 1.4 | SQLiteSwift, SQLiteSwiftModels, SQLiteSwiftJSON, JSON (trait `SwiftJSON`) | Two spellings of one value store identical RFC 8785 bytes and round-trip; an inexact number is refused with `invalidArgument` |
+| sealed-source / sealedSource | 1.5 | SQLiteSwift | A rollback store sealed with `vacuum(into:)` opens as an immutable `SQLiteSource`, passes `quickCheck()`, returns exact bytes and `json_each` rows in one snapshot; an undeclared table, a write and a pragma are refused with `notAuthorized`; a WAL file is refused with `settingMismatch` |
 
 Copy the asset consumer into a fresh directory outside a library checkout before
-running it. It resolves public HTTPS exact 1.4.0 (and Swift-JSON 1.10.0+) and writes `Package.resolved` and
+running it. It resolves public HTTPS exact 1.5.0 (and Swift-JSON 1.10.0+) and writes `Package.resolved` and
 `.build` there. Run it in Debug and Release (`swift run -c release Consumer`);
 failed checks throw and exit nonzero. A printed line is not the acceptance
 predicate; the exit status is.
