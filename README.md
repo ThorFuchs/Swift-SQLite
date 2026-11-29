@@ -85,6 +85,15 @@ targets: [
 ]
 ```
 
+```mermaid
+flowchart BT
+    Testing["SQLiteSwiftTesting<br/>test targets"] --> Core["SQLiteSwift<br/>no dependencies"]
+    Models["SQLiteSwiftModels"] --> Core
+    Context["SQLiteSwiftModelContext<br/>apps"] --> Models
+    Server["SQLiteSwiftServer<br/>traits: Metrics, Tracing,<br/>Logging, ServiceLifecycle"] --> Core
+    JSON["SQLiteSwiftJSON<br/>trait: SwiftJSON"] --> Models
+```
+
 | | |
 | --- | --- |
 | **Products** | `SQLiteSwift` (the library) and `SQLiteSwiftTesting` (conformance kit and test helpers); opt-in model layer: `SQLiteSwiftModels` and `SQLiteSwiftModelContext`; server bridges: `SQLiteSwiftServer`; Swift-JSON codecs: `SQLiteSwiftJSON` |
@@ -92,6 +101,48 @@ targets: [
 | **Toolchain** | Swift 6.4, Swift 6 language mode, strict concurrency, typed throws |
 | **SQLite** | The system SQLite on Apple platforms; a pinned, unmodified SQLite 3.54.1 amalgamation on Linux ([provenance](Sources/CSQLiteSwift/PROVENANCE.md)) |
 | **Dependencies** | None by default. The opt-in traits `Metrics`, `Tracing`, `Logging` and `ServiceLifecycle` add swift-metrics, swift-distributed-tracing, swift-log and swift-service-lifecycle, and `SwiftJSON` adds Swift-JSON; without them SwiftPM resolves nothing |
+
+## How it works
+
+Every connection runs its SQLite calls on its own thread. Your tasks wait for a
+connection without blocking the cooperative pool; the wait counts against the
+operation's deadline.
+
+```mermaid
+flowchart LR
+    W["write { tx in … }"] --> WS["writer slot<br/>1, FIFO"]
+    R["read { tx in … }"] --> RS["reader slots<br/>4 by default"]
+    subgraph DB [SQLiteDatabase]
+        WS
+        RS
+    end
+    WS --> WT["writer thread<br/>BEGIN IMMEDIATE"]
+    RS --> RT["reader threads<br/>WAL snapshots"]
+    WT --> F[("database file<br/>+ WAL")]
+    RT --> F
+```
+
+A write that throws was not committed, with one exception that you resolve with a
+fresh read:
+
+```mermaid
+flowchart LR
+    B["write { … }"] -->|"body throws, cancel,<br/>deadline or budget"| N1["rolled back:<br/>not committed"]
+    B --> C{"COMMIT"}
+    C -->|succeeded| OK["committed"]
+    C -->|"failed, transaction<br/>still open"| N2["rolled back:<br/>typed error"]
+    C -->|"failed, transaction<br/>ended"| U["commitOutcomeUnknown"]
+    U -->|"resolveCommit:<br/>fresh read"| D["committed or not"]
+```
+
+A database another program produced is read through `SQLiteSource`. To hand one
+over safely, seal it first:
+
+```mermaid
+flowchart LR
+    S["rollbackStore(path:)<br/>private staging"] --> W["write"] --> V["vacuum(into:)<br/>rollback mode, synced"]
+    V --> I["SQLiteSource<br/>.immutable, confined"] --> Q["quickCheck()"] --> R["read { … }"]
+```
 
 ## What it guarantees
 
