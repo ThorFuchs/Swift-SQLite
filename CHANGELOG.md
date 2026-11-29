@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — 2026-11-29
+
+Confined read-only acquisition and a rollback-store profile, requested and qualified
+by Content Collections: its Blog fixture, acquired through an immutable
+`SQLiteSource` from a sealed rollback store, rendered the exact 781-byte HTML on
+macOS ARM64 and Linux ARM64 (candidate `c6137b9`). Everything is additive:
+`Scripts/check-api.sh` against 1.4.0 reports no breaking change, and the core keeps
+zero dependencies. Two behaviors change for the better: `vacuum(into:)` and
+`backup(to:)` sync their copy before returning, and the statement cache now keys SQL
+by its bytes. Upgrading from 1.4.0 needs no code change.
 
 ### Added
 
