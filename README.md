@@ -72,7 +72,7 @@ Add the package to `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.3.0"),
+    .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.4.0"),
 ],
 targets: [
     .target(name: "MyStore", dependencies: [
@@ -118,7 +118,7 @@ targets: [
 Turn on the traits you need. Without them the package still adds no dependencies:
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.3.0",
+.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.4.0",
          traits: ["Metrics", "Tracing", "Logging", "ServiceLifecycle"]),
 // target: .product(name: "SQLiteSwiftServer", package: "Swift-SQLite")
 ```
@@ -190,7 +190,8 @@ Guides: [Defining records](Sources/SQLiteSwiftModels/SQLiteSwiftModels.docc/Defi
 - [Roadmap](ROADMAP.md): after 1.0.0, operating it on a server (1.1.0: backups,
   maintenance, instrumentation, fault injection), the model layer on the server
   (1.2.0: async live queries, a resumable change stream), JSON (1.3.0: tested SQL
-  functions, Swift-JSON codecs, typed predicates), then opt-in profiles by demand.
+  functions, Swift-JSON codecs, typed predicates; 1.4.0: RFC 8785 canonical bytes),
+  then opt-in profiles by demand.
 
 ## Test your store: the conformance kit
 
