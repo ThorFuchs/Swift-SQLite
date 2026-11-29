@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 — 2026-11-29
+
+Canonical JSON. Everything is additive: `Scripts/check-api.sh` against 1.3.0
+reports no breaking change and defaults are unchanged. Without the `SwiftJSON`
+trait nothing changes and the dependency graph stays empty; with it, Swift-JSON
+1.10.0 or later is required. Upgrading from 1.3.0 needs no code change.
 
 ### Added
 
