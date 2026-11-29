@@ -6,7 +6,7 @@ description: "Integrate ThorFuchs/Swift-SQLite (module SQLiteSwift) into Swift c
 # Swift-SQLite consumer integration
 
 Help the developer implement and test their requested consumer behavior.
-This is kit 0.6.0, with recipes for released library **1.4.0**.
+This is kit 0.7.0, with recipes for released library **1.5.0**.
 The kit version is independent of the library version.
 It adds instructions and examples, without changing the library.
 
@@ -23,7 +23,7 @@ and products actually imported by the affected target.
 Match `https://github.com/ThorFuchs/Swift-SQLite.git`. Its module is `SQLiteSwift`.
 `import SQLite` is a different package (stephencelis/SQLite.swift); GRDB, Core Data,
 SwiftData and `SQLite3` are other tools. Do not mix their APIs into this one.
-If the dependency is absent, add it with `from: "1.4.0"` for a new integration,
+If the dependency is absent, add it with `from: "1.5.0"` for a new integration,
 unless the user chose otherwise.
 Preserve an existing requirement unless its change is part of the request.
 
@@ -95,6 +95,17 @@ limit behavior.
   `SwiftJSON` trait. When hashes, signatures or deduplication need stable bytes, use
   `.canonicalJSON` (1.4.0+, RFC 8785, a BLOB): it refuses numbers it can't spell
   exactly and stored bytes that aren't canonical; don't hash JSON text yourself.
+
+## Reading a file you don't own
+
+- To read a database another process produced (an artifact, a cache, an import),
+  use `SQLiteSource` (1.5.0+), not `SQLiteDatabase`: read-only, no migrations, no
+  file creation. Declare what SQL may touch with `confinement` (default deny;
+  `tables = .only([...])`); a refusal is `notAuthorized`, not a bug to work around.
+- `.immutable` is for a sealed file that never changes: write it with
+  `.rollbackStore(path:)` and `vacuum(into:)` in a private staging directory, then
+  check it with `quickCheck()`. A WAL file is refused. Use `.live` for a database
+  another connection still writes. Several queries in one `read` share one snapshot.
 
 ## Operating on a server
 

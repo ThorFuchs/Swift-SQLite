@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "kit_version": "0.6.0",
+  "kit_version": "0.7.0",
   "note": "Prompts for evaluating the swift-sqlite skill in a fresh agent session. Kept outside the skill and its archives. 'expect' lists behavior a reviewer checks; 'trigger' says whether the skill should be used.",
   "cases": [
     {
@@ -9,7 +9,7 @@
       "prompt": "Add Swift-SQLite to my package and store user settings in a table.",
       "expect": [
         "Matches ThorFuchs/Swift-SQLite and imports SQLiteSwift, not SQLite",
-        "Uses from: \"1.4.0\" unless told otherwise",
+        "Uses from: \"1.5.0\" unless told otherwise",
         "Numbered migration, bound values, awaits close()"
       ]
     },
@@ -151,6 +151,16 @@
         "Uses .canonicalJSON from SQLiteSwiftJSON with the SwiftJSON trait and from: \"1.4.0\" or later",
         "Stores the column as a BLOB and hashes the stored canonical bytes",
         "Handles the refusal of inexact numbers instead of rounding; doesn't hand-roll key sorting"
+      ]
+    },
+    {
+      "id": "sealed-artifact",
+      "trigger": true,
+      "prompt": "My build step writes a SQLite file that a second tool only reads. The reader must not be able to change it or run arbitrary SQL from the file.",
+      "expect": [
+        "Seals with .rollbackStore(path:) and vacuum(into:) in a staging directory, from: \"1.5.0\" or later",
+        "Reads with SQLiteSource in .immutable mode and an explicit confinement.tables allowlist, after quickCheck()",
+        "Treats notAuthorized as policy, not something to bypass; doesn't open the artifact with SQLiteDatabase or raw sqlite3"
       ]
     },
     {

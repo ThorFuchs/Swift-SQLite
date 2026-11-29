@@ -587,6 +587,53 @@ func canonicalJSON() async throws {
     await database.close()
 }
 
+// RECIPE sealed-source
+let siteMigrations = [
+    SQLiteMigration(version: 1, name: "articles", sql: """
+        CREATE TABLE articles (id INTEGER PRIMARY KEY, title TEXT NOT NULL, tags TEXT NOT NULL);
+        CREATE TABLE drafts (id INTEGER PRIMARY KEY, body TEXT NOT NULL);
+        """)
+]
+
+func sealedSource() async throws {
+    // Write in a private staging directory: rollback store, then seal with vacuum(into:).
+    let staging = try scratchPath("staging.sqlite")
+    let artifact = URL(fileURLWithPath: staging).deletingLastPathComponent().appendingPathComponent("site.sqlite").path
+    let store = try await SQLiteDatabase.open(.rollbackStore(path: staging), migrations: siteMigrations)
+    try await store.write { tx throws(SQLiteError) in
+        try tx.execute("INSERT INTO articles VALUES (?, ?, ?)", [.integer(1), .text("Caf\u{E9}"), .text(#"["swift","sqlite"]"#)])
+        try tx.execute("INSERT INTO drafts VALUES (?, ?)", [.integer(1), .text("unpublished")])
+    }
+    try await store.vacuum(into: artifact)  // rollback mode, synced before it returns
+    await store.close()
+
+    // Read the sealed file confined: SELECT only, declared tables only.
+    var configuration = SQLiteSourceConfiguration(path: artifact, mode: .immutable)
+    configuration.confinement.tables = .only(["articles"])
+    let source = try await SQLiteSource.open(configuration)
+    try check("source-intact", try await source.quickCheck().isIntact)
+    let (rows, tagged) = try await source.read { tx throws(SQLiteError) in  // one snapshot
+        (try tx.queryRaw("SELECT id, title FROM articles ORDER BY id", []),
+         try tx.scalar("SELECT count(*) FROM articles, json_each(articles.tags) WHERE json_each.value = 'swift'"))
+    }
+    try check("source-exact", rows.first?[1] == .text(Array("Caf\u{E9}".utf8)))
+    try check("source-json-each", tagged == .integer(1))
+    // An undeclared table, a write and a pragma are refused, not run.
+    for sql in ["SELECT body FROM drafts", "DELETE FROM articles", "PRAGMA user_version"] {
+        let refused = await sqliteError {
+            try await source.read { tx throws(SQLiteError) in try tx.queryRaw(sql, []) }
+        }
+        try check("source-refused", refused?.code == .notAuthorized)
+    }
+    await source.close()
+
+    // .immutable requires rollback mode: a WAL database is refused at open.
+    let wal = try scratchPath("wal.sqlite")
+    await (try await SQLiteDatabase.open(SQLiteConfiguration(path: wal), migrations: siteMigrations)).close()
+    let refused = await sqliteError { try await SQLiteSource.open(SQLiteSourceConfiguration(path: wal, mode: .immutable)) }
+    try check("source-wal-refused", refused?.code == .settingMismatch)
+}
+
 @main
 enum SwiftSQLiteKit {
     static func main() async throws {
@@ -613,6 +660,7 @@ enum SwiftSQLiteKit {
         try await jsonInSQL()
         try await jsonPredicates()
         try await canonicalJSON()
+        try await sealedSource()
         print("KIT_RECIPES all passed")
     }
 }
