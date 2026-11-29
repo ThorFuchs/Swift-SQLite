@@ -188,6 +188,11 @@ public final class SQLiteSource: Sendable {
     /// database, ``SQLiteError/Code/settingMismatch`` for a WAL file opened
     /// ``SQLiteSourceMode/immutable`` or a setting that didn't take effect, and
     /// ``SQLiteError/Code/fileIdentityMismatch`` for the wrong file.
+    ///
+    /// - Parameter configuration: The file, the mode, the confinement and the limits.
+    /// - Returns: The open source. Call ``close()`` when you are done with it.
+    /// - Throws: The codes above, and ``SQLiteError/Code/invalidConfiguration`` for an
+    ///   unusable configuration.
     public static func open(_ configuration: SQLiteSourceConfiguration) async throws(SQLiteError) -> SQLiteSource {
         try configuration.validate()
         let connection = try SQLiteConnection(
@@ -230,6 +235,10 @@ public final class SQLiteSource: Sendable {
     ///   - limits: Bounds for this call; both a timeout and an instruction budget are
     ///     required. `nil` uses ``SQLiteSourceConfiguration/operationLimits``.
     ///   - body: The reads. It runs on the source's connection thread.
+    /// - Returns: What `body` returned.
+    /// - Throws: What `body` threw, ``SQLiteError/Code/notAuthorized``,
+    ///   ``SQLiteError/Code/deadlineExceeded``, ``SQLiteError/Code/instructionLimitExceeded``,
+    ///   ``SQLiteError/Code/interrupted`` and ``SQLiteError/Code/closed``.
     @discardableResult
     public func read<T: Sendable>(
         limits: SQLiteOperationLimits? = nil,
@@ -273,6 +282,9 @@ public final class SQLiteSource: Sendable {
     /// - Parameters:
     ///   - maxProblems: Stop after this many problems.
     ///   - limits: Bounds for this call, as for ``read(limits:_:)``.
+    /// - Returns: The problems SQLite found; ``SQLiteIntegrityReport/isIntact`` when none.
+    /// - Throws: ``SQLiteError/Code/invalidArgument`` if `maxProblems` is below 1, and the
+    ///   errors of ``read(limits:_:)``.
     public func integrityCheck(
         maxProblems: Int = 100, limits: SQLiteOperationLimits? = nil
     ) async throws(SQLiteError) -> SQLiteIntegrityReport {
@@ -286,6 +298,8 @@ public final class SQLiteSource: Sendable {
     /// - Parameters:
     ///   - maxProblems: Stop after this many problems.
     ///   - limits: Bounds for this call, as for ``read(limits:_:)``.
+    /// - Returns: The problems SQLite found; ``SQLiteIntegrityReport/isIntact`` when none.
+    /// - Throws: As ``integrityCheck(maxProblems:limits:)``.
     public func quickCheck(
         maxProblems: Int = 100, limits: SQLiteOperationLimits? = nil
     ) async throws(SQLiteError) -> SQLiteIntegrityReport {

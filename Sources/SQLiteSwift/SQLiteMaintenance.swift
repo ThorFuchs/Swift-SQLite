@@ -20,6 +20,11 @@ public struct SQLiteBackupProgress: Sendable, Hashable {
     /// Pages in the source database.
     public let totalPages: Int
 
+    /// Creates a progress report.
+    ///
+    /// - Parameters:
+    ///   - copiedPages: Pages copied so far.
+    ///   - totalPages: Pages in the source database.
     public init(copiedPages: Int, totalPages: Int) {
         self.copiedPages = copiedPages
         self.totalPages = totalPages
@@ -35,6 +40,9 @@ public struct SQLiteIntegrityReport: Sendable, Hashable {
     /// Whether SQLite found no problem.
     public var isIntact: Bool { problems.isEmpty }
 
+    /// Creates a report.
+    ///
+    /// - Parameter problems: The problems SQLite reported; empty when it found none.
     public init(problems: [String]) {
         self.problems = problems
     }
@@ -71,6 +79,10 @@ extension SQLiteDatabase {
     ///     ``SQLiteConfiguration/operationLimits``.
     ///   - progress: Called after each step on the connection's thread. Keep it cheap.
     /// - Returns: The final progress: every page copied.
+    /// - Throws: ``SQLiteError/Code/invalidArgument`` if the destination exists or isn't a
+    ///   plain path, or `pagesPerStep` is below 1; ``SQLiteError/Code/deadlineExceeded``,
+    ///   ``SQLiteError/Code/interrupted`` and SQLite's I/O errors. The partial copy is
+    ///   removed.
     @discardableResult
     public func backup(
         to path: String, pagesPerStep: Int = 256, limits: SQLiteOperationLimits? = nil,
@@ -121,6 +133,9 @@ extension SQLiteDatabase {
     ///   - path: The new file.
     ///   - limits: Time and instruction bounds. `nil` uses
     ///     ``SQLiteConfiguration/operationLimits``.
+    /// - Throws: ``SQLiteError/Code/invalidArgument`` if the destination exists or isn't a
+    ///   plain path; ``SQLiteError/Code/deadlineExceeded``, ``SQLiteError/Code/interrupted``
+    ///   and SQLite's I/O errors. The partial copy is removed.
     public func vacuum(into path: String, limits: SQLiteOperationLimits? = nil) async throws(SQLiteError) {
         try Self.requireNewFile(path)
         try await observed(.vacuumInto) { (measure) async throws(SQLiteError) in
@@ -196,6 +211,9 @@ extension SQLiteDatabase {
     ///   - maxProblems: Stop after this many problems.
     ///   - limits: Time and instruction bounds. `nil` uses
     ///     ``SQLiteConfiguration/operationLimits``.
+    /// - Returns: The problems SQLite found; ``SQLiteIntegrityReport/isIntact`` when none.
+    /// - Throws: ``SQLiteError/Code/invalidArgument`` if `maxProblems` is below 1, and the
+    ///   errors of ``read(limits:_:)``.
     public func integrityCheck(
         maxProblems: Int = 100, limits: SQLiteOperationLimits? = nil
     ) async throws(SQLiteError) -> SQLiteIntegrityReport {
@@ -209,6 +227,8 @@ extension SQLiteDatabase {
     ///   - maxProblems: Stop after this many problems.
     ///   - limits: Time and instruction bounds. `nil` uses
     ///     ``SQLiteConfiguration/operationLimits``.
+    /// - Returns: The problems SQLite found; ``SQLiteIntegrityReport/isIntact`` when none.
+    /// - Throws: As ``integrityCheck(maxProblems:limits:)``.
     public func quickCheck(
         maxProblems: Int = 100, limits: SQLiteOperationLimits? = nil
     ) async throws(SQLiteError) -> SQLiteIntegrityReport {

@@ -69,13 +69,21 @@ public struct SQLiteRawRow: Sendable, Hashable, RandomAccessCollection {
     /// The column values in result order.
     public let values: [SQLiteRawValue]
 
+    /// Creates a row.
+    ///
+    /// - Parameters:
+    ///   - columnNames: The result's column names, in order.
+    ///   - values: The row's values, in the same order.
     public init(columnNames: [String], values: [SQLiteRawValue]) {
         self.columnNames = columnNames
         self.values = values
     }
 
+    /// The position of the first value.
     public var startIndex: Int { values.startIndex }
+    /// The position one past the last value.
     public var endIndex: Int { values.endIndex }
+    /// The value at a zero-based column index.
     public subscript(position: Int) -> SQLiteRawValue { values[position] }
 
     /// The value of the first column with this name, or `nil` if there is none.

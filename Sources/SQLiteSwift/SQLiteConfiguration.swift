@@ -92,6 +92,14 @@ public struct SQLiteLimits: Sendable, Hashable {
     /// used are finalized first). `0` disables the cache. Default: 32.
     public var statementCacheCapacity: Int
 
+    /// Creates limits; every argument has a finite default.
+    ///
+    /// - Parameters:
+    ///   - defaultMaxResultBytes: The byte budget of a query that sets none.
+    ///   - hardMaxResultBytes: The cap for any byte budget, BLOB, bound value and row.
+    ///   - defaultMaxRows: The row limit of a query that sets none.
+    ///   - statementCacheCapacity: Prepared statements cached per connection; `0`
+    ///     disables the cache.
     public init(
         defaultMaxResultBytes: Int = 1 << 20,
         hardMaxResultBytes: Int = 16 << 20,
@@ -128,6 +136,11 @@ public struct SQLiteQueryLimits: Sendable, Hashable {
     /// Must not exceed ``SQLiteLimits/hardMaxResultBytes``.
     public var maxBytes: Int?
 
+    /// Creates per-query limits.
+    ///
+    /// - Parameters:
+    ///   - maxRows: The row limit, or `nil` for ``SQLiteLimits/defaultMaxRows``.
+    ///   - maxBytes: The byte budget, or `nil` for ``SQLiteLimits/defaultMaxResultBytes``.
     public init(maxRows: Int? = nil, maxBytes: Int? = nil) {
         self.maxRows = maxRows
         self.maxBytes = maxBytes
@@ -159,6 +172,11 @@ public struct SQLiteOperationLimits: Sendable, Hashable {
     /// No time or instruction bound.
     public static let unlimited = SQLiteOperationLimits()
 
+    /// Creates operation limits.
+    ///
+    /// - Parameters:
+    ///   - timeout: The wall-clock budget in (0, 86400] seconds, or `nil` for none.
+    ///   - maxInstructions: The positive instruction budget, or `nil` for none.
     public init(timeout: Duration? = nil, maxInstructions: Int? = nil) {
         self.timeout = timeout
         self.maxInstructions = maxInstructions
@@ -188,6 +206,7 @@ public struct SQLiteConfiguration: Sendable {
         case inMemory
     }
 
+    /// Where the database lives: a file path or a private in-memory database.
     public var storage: Storage
     /// The number of read-only reader connections (default 4). `0` selects a single
     /// connection: reads then run on the writer connection, one at a time.

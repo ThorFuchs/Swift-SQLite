@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Documentation
+
+- Every public declaration now has a doc comment (160 were missing, among them
+  the `SQLiteResultCode` constants, the `SQLiteError` factories, the limits'
+  initializers and the observer kinds). The main entry points (`open`, `write`,
+  `read`, `compareAndSet`, the query methods, `SQLiteSource`, backups and checks)
+  list what they return and which error codes they throw.
+- `Scripts/check-doc-comments.py`, run by `Scripts/build-docs.sh`, fails on a public
+  declaration without a doc comment.
+
 ### Changed
 
 - Developer kit 0.7.0: pinned to library 1.5.0; a sealed-source recipe (seal a

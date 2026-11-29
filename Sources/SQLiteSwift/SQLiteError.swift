@@ -6,8 +6,12 @@
 /// `SQLITE_BUSY`). The higher bits carry the extended code
 /// (for example `SQLITE_CONSTRAINT_UNIQUE`).
 public struct SQLiteResultCode: RawRepresentable, Sendable, Hashable, CustomStringConvertible {
+    /// The numeric code, as SQLite returns it.
     public var rawValue: Int32
 
+    /// Creates a result code from SQLite's numeric value.
+    ///
+    /// - Parameter rawValue: A primary or extended result code.
     public init(rawValue: Int32) {
         self.rawValue = rawValue
     }
@@ -19,16 +23,27 @@ public struct SQLiteResultCode: RawRepresentable, Sendable, Hashable, CustomStri
 
     public var description: String { "SQLite result code \(rawValue)" }
 
+    /// `SQLITE_BUSY`: another connection holds a conflicting lock.
     public static let busy = SQLiteResultCode(rawValue: 5)
+    /// `SQLITE_LOCKED`: a conflict within the same connection or shared cache.
     public static let locked = SQLiteResultCode(rawValue: 6)
+    /// `SQLITE_READONLY`: an attempt to write a read-only database.
     public static let readOnly = SQLiteResultCode(rawValue: 8)
+    /// `SQLITE_INTERRUPT`: the statement was interrupted, for example by cancellation.
     public static let interrupt = SQLiteResultCode(rawValue: 9)
+    /// `SQLITE_IOERR`: the operating system reported an I/O error.
     public static let ioError = SQLiteResultCode(rawValue: 10)
+    /// `SQLITE_CORRUPT`: the database file is malformed.
     public static let corrupt = SQLiteResultCode(rawValue: 11)
+    /// `SQLITE_FULL`: the disk or the database's page limit is full.
     public static let full = SQLiteResultCode(rawValue: 13)
+    /// `SQLITE_CANTOPEN`: the database file could not be opened.
     public static let cantOpen = SQLiteResultCode(rawValue: 14)
+    /// `SQLITE_TOOBIG`: a string or BLOB exceeds the length limit.
     public static let tooBig = SQLiteResultCode(rawValue: 18)
+    /// `SQLITE_CONSTRAINT`: a constraint failed; the extended code says which kind.
     public static let constraint = SQLiteResultCode(rawValue: 19)
+    /// `SQLITE_NOTADB`: the file is not a SQLite database.
     public static let notADatabase = SQLiteResultCode(rawValue: 26)
 }
 
@@ -39,6 +54,11 @@ public struct SQLiteErrorDetails: Sendable, Hashable, CustomStringConvertible {
     /// SQLite's English-language message (`sqlite3_errmsg`).
     public var message: String
 
+    /// Creates the details of a failed SQLite call.
+    ///
+    /// - Parameters:
+    ///   - code: The extended result code.
+    ///   - message: SQLite's message for the failure.
     public init(code: SQLiteResultCode, message: String) {
         self.code = code
         self.message = message
@@ -203,9 +223,17 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
     public struct TypeMismatch: Sendable, Hashable {
         /// The zero-based column index.
         public var column: Int
+        /// The kind the caller asked for.
         public var expected: SQLiteValueKind
+        /// The kind the column actually holds.
         public var actual: SQLiteValueKind
 
+        /// Creates the detail of a type mismatch.
+        ///
+        /// - Parameters:
+        ///   - column: The zero-based column index.
+        ///   - expected: The kind the caller asked for.
+        ///   - actual: The kind the column holds.
         public init(column: Int, expected: SQLiteValueKind, actual: SQLiteValueKind) {
             self.column = column
             self.expected = expected
@@ -217,9 +245,17 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
     public struct SettingMismatch: Sendable, Hashable {
         /// The setting, for example `journal_mode` or `application_id`.
         public var name: String
+        /// The value SQLiteSwift required.
         public var expected: String
+        /// The value that is in force.
         public var actual: String
 
+        /// Creates the detail of a setting mismatch.
+        ///
+        /// - Parameters:
+        ///   - name: The setting.
+        ///   - expected: The value SQLiteSwift required.
+        ///   - actual: The value that is in force.
         public init(name: String, expected: String, actual: String) {
             self.name = name
             self.expected = expected
@@ -422,49 +458,117 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
     /// The database is closed.
     public static let closed = SQLiteError(.closed)
 
+    /// An operation that ran past its instruction budget.
+    ///
+    /// - Parameter limit: The budget, in SQLite VM instructions.
     public static func instructionLimitExceeded(limit: Int) -> SQLiteError {
         SQLiteError(.instructionLimitExceeded, .limit(limit))
     }
+    /// A `COMMIT` that failed after the transaction ended, so the write may or may not be durable.
+    ///
+    /// - Parameter underlying: The error `COMMIT` reported.
     public static func commitOutcomeUnknown(_ underlying: SQLiteError) -> SQLiteError {
         SQLiteError(.commitOutcomeUnknown, underlying: underlying)
     }
+    /// A database whose schema is newer than the migrations know.
+    ///
+    /// - Parameters:
+    ///   - databaseVersion: The database's `user_version`.
+    ///   - supportedVersion: The number of migrations.
     public static func schemaTooNew(databaseVersion: Int, supportedVersion: Int) -> SQLiteError {
         SQLiteError(.schemaTooNew, .versions(database: databaseVersion, supported: supportedVersion))
     }
+    /// A migration that failed and was rolled back.
+    ///
+    /// - Parameters:
+    ///   - version: The migration's version.
+    ///   - name: The migration's name.
+    ///   - underlying: The error the migration's SQL raised.
     public static func migrationFailed(version: Int, name: String, underlying: SQLiteError) -> SQLiteError {
         SQLiteError(.migrationFailed, .migration(version: version, name: name), underlying: underlying)
     }
+    /// A setting that read back with a different value than the one applied.
+    ///
+    /// - Parameters:
+    ///   - setting: The setting, for example `journal_mode`.
+    ///   - expected: The required value.
+    ///   - actual: The value in force.
     public static func settingMismatch(setting: String, expected: String, actual: String) -> SQLiteError {
         SQLiteError(.settingMismatch, .setting(SettingMismatch(name: setting, expected: expected, actual: actual)))
     }
+    /// An existing file that doesn't carry the configured ``SQLiteFileIdentity``.
+    ///
+    /// - Parameters:
+    ///   - setting: The identity field, for example `application_id`.
+    ///   - expected: The configured value.
+    ///   - actual: The file's value.
     public static func fileIdentityMismatch(setting: String, expected: String, actual: String) -> SQLiteError {
         SQLiteError(.fileIdentityMismatch, .setting(SettingMismatch(name: setting, expected: expected, actual: actual)))
     }
+    /// An applied migration whose SQL changed since it ran.
+    ///
+    /// - Parameters:
+    ///   - version: The migration's version.
+    ///   - name: The migration's name.
+    ///   - expected: The checksum recorded when it ran.
+    ///   - actual: The checksum of the SQL now.
     public static func migrationModified(version: Int, name: String, expected: String, actual: String) -> SQLiteError {
         SQLiteError(.migrationModified, .setting(SettingMismatch(
             name: "migration \(version) (\(name)) checksum", expected: expected, actual: actual)))
     }
+    /// A table whose columns don't match what the caller verified against.
+    ///
+    /// - Parameters:
+    ///   - setting: What differs, for example a table or column.
+    ///   - expected: The required shape.
+    ///   - actual: The shape in the database.
     public static func schemaMismatch(setting: String, expected: String, actual: String) -> SQLiteError {
         SQLiteError(.schemaMismatch, .setting(SettingMismatch(name: setting, expected: expected, actual: actual)))
     }
+    /// A stored value that a codec refused to decode.
+    ///
+    /// - Parameters:
+    ///   - column: The column's name.
+    ///   - reason: Why the value was refused.
     public static func invalidStoredValue(column: String, reason: String) -> SQLiteError {
         SQLiteError(.invalidStoredValue, .column(name: column, reason: reason))
     }
+    /// A result larger than its byte budget.
+    ///
+    /// - Parameter limit: The budget, in bytes.
     public static func resultTooLarge(limit: Int) -> SQLiteError {
         SQLiteError(.resultTooLarge, .limit(limit))
     }
+    /// A query that returned more rows than its limit.
+    ///
+    /// - Parameter limit: The row limit.
     public static func rowLimitExceeded(limit: Int) -> SQLiteError {
         SQLiteError(.rowLimitExceeded, .limit(limit))
     }
+    /// A column read as a kind it doesn't hold.
+    ///
+    /// - Parameters:
+    ///   - column: The zero-based column index.
+    ///   - expected: The kind asked for.
+    ///   - actual: The kind stored.
     public static func typeMismatch(column: Int, expected: SQLiteValueKind, actual: SQLiteValueKind) -> SQLiteError {
         SQLiteError(.typeMismatch, .typeMismatch(TypeMismatch(column: column, expected: expected, actual: actual)))
     }
+    /// A configuration that can't be used.
+    ///
+    /// - Parameter reason: What is wrong with it.
     public static func invalidConfiguration(_ reason: String) -> SQLiteError {
         SQLiteError(.invalidConfiguration, .reason(reason))
     }
+    /// An argument outside its allowed range.
+    ///
+    /// - Parameter reason: What is wrong with it.
     public static func invalidArgument(_ reason: String) -> SQLiteError {
         SQLiteError(.invalidArgument, .reason(reason))
     }
+    /// A use of the API that isn't allowed.
+    ///
+    /// - Parameter reason: What was done wrong.
     public static func misuse(_ reason: String) -> SQLiteError {
         SQLiteError(.misuse, .reason(reason))
     }

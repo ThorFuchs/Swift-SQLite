@@ -13,7 +13,9 @@ internal import SQLite3
 /// transaction, which also sets `user_version` to the migration's version. A failing
 /// migration rolls back alone; earlier ones stay committed.
 public struct SQLiteMigration: Sendable {
+    /// The schema version this migration produces, counted from 1.
     public let version: Int
+    /// A short name for logs and errors; part of the checksum.
     public let name: String
     let body: @Sendable (SQLiteTransaction) throws(SQLiteError) -> Void
     /// The SQL text of a SQL migration; `nil` for a closure.

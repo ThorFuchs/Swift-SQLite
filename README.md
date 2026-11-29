@@ -24,8 +24,8 @@ connections, transactions, migrations and the hard edges.
   tests.
 - **Developer kit** for coding agents: a `swift-sqlite` skill with compiled recipes.
 
-> **Status:** 1.0.0 is stable. From here on, only a major release may break source
-> compatibility.
+> **Status:** stable since 1.0.0; the current release is 1.5.0. Only a major release
+> may break source compatibility.
 
 ```swift
 import SQLiteSwift
@@ -181,8 +181,9 @@ Guides: [Defining records](Sources/SQLiteSwiftModels/SQLiteSwiftModels.docc/Defi
 - [Getting Started](Sources/SQLiteSwift/SQLiteSwift.docc/GettingStarted.md):
   migrations, reads and writes, compare-and-set, pagination, limits, commit
   outcomes and errors.
-- API reference: every public symbol is documented in DocC. Build the archives
-  for all three modules with `Scripts/build-docs.sh`.
+- API reference: every public symbol is documented in DocC, and
+  `Scripts/check-doc-comments.py` keeps it so. Build the archives for every module
+  with `Scripts/build-docs.sh`.
 - [CHANGELOG](CHANGELOG.md), including how to migrate between versions.
 - [Developer kit](Documentation/AgentDeveloperKit.md) for coding agents (Claude Code,
   Codex): an instruction-only `swift-sqlite` skill with 24 compiled recipes. Install in
@@ -237,7 +238,7 @@ Releases before 1.0.0 could break the API in a minor release; see the
 swift build
 swift test
 swift test --sanitize=thread
-Scripts/build-docs.sh            # DocC; warnings are errors
+Scripts/build-docs.sh            # DocC; warnings and missing doc comments are errors
 Scripts/verify-amalgamation.sh   # the vendored SQLite is byte-identical to upstream
 Scripts/check-api.sh             # API breakage against the latest tag
 ```

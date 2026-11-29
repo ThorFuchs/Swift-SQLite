@@ -38,6 +38,7 @@ public struct SQLiteRecordChange: Sendable, Hashable {
     public let table: String
     /// The stored form of the record's key.
     public let key: SQLiteRawValue
+    /// Whether the record was inserted, updated or deleted.
     public let kind: Kind
     /// The version after the change; `nil` for a deletion.
     public let version: SQLiteRecordVersion?
@@ -97,7 +98,9 @@ public enum SQLiteChangeEvent: Sendable, Hashable {
 /// ``SQLiteChangeEvent/resyncRequired``, or when the store closes. It holds at most
 /// its buffer size of undelivered events.
 public final class SQLiteChangeSubscription: AsyncSequence, Sendable {
+    /// Each element is one change event.
     public typealias Element = SQLiteChangeEvent
+    /// Iterating never throws; the sequence ends instead.
     public typealias Failure = Never
 
     let id: UInt64
@@ -117,17 +120,22 @@ public final class SQLiteChangeSubscription: AsyncSequence, Sendable {
         hub.remove(id)
     }
 
+    /// Creates the iterator. Iterate a subscription from one task.
     public func makeAsyncIterator() -> Iterator {
         Iterator(subscription: self)
     }
 
+    /// Delivers the subscription's events in commit order.
     public struct Iterator: AsyncIteratorProtocol {
         let subscription: SQLiteChangeSubscription
 
+        /// The next event, or `nil` once the subscription ended.
         public mutating func next() async -> SQLiteChangeEvent? {
             await subscription.hub.next(subscription.id)
         }
 
+        /// The next event, or `nil` once the subscription ended, without leaving the
+        /// caller's isolation.
         public mutating func next(isolation actor: isolated (any Actor)?) async -> SQLiteChangeEvent? {
             await subscription.hub.next(subscription.id)
         }

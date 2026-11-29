@@ -90,14 +90,21 @@ public struct SQLiteConformanceKit: Sendable {
 
     /// The result of one check, with notes on what was observed.
     public struct CheckResult: Sendable, Hashable {
+        /// The check that ran.
         public let check: Check
+        /// Whether it passed, failed or was skipped.
         public let outcome: Outcome
+        /// What the check observed; print them when it fails.
         public let notes: [String]
     }
 
+    /// The consumer's migrations.
     public let migrations: [SQLiteMigration]
+    /// Builds the configuration for a database at a path.
     public let makeConfiguration: @Sendable (_ path: String) -> SQLiteConfiguration
 
+    /// Creates a kit for your store's migrations and configuration.
+    ///
     /// - Parameters:
     ///   - migrations: The consumer's migrations, numbered `1...n`.
     ///   - makeConfiguration: Builds the configuration for a database at a path. The

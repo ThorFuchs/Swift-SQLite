@@ -26,7 +26,7 @@ For help *using* the library in another project, see the developer kit
 ```text
 swift test
 swift test --sanitize=thread
-Scripts/build-docs.sh                    # every public symbol documented, warnings are errors
+Scripts/build-docs.sh                    # every public symbol documented (check-doc-comments.py), warnings are errors
 Scripts/check-api.sh
 python3 Scripts/validate_developer_kit.py
 Scripts/run_kit_recipes.sh               # the kit's recipes against this checkout

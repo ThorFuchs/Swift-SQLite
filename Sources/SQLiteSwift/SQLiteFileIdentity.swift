@@ -47,6 +47,14 @@ public struct SQLiteFileIdentity: Sendable, Hashable {
     /// before you adopted an identity) is marked instead of refused. Default `false`.
     public var adoptsUnmarkedFiles: Bool
 
+    /// Creates a file identity.
+    ///
+    /// - Parameters:
+    ///   - applicationID: The `application_id` of your file format; must not be 0.
+    ///   - pageSize: The page size for new files, or `nil` for SQLite's default.
+    ///   - autoVacuum: The auto-vacuum mode for new files, or `nil` for `NONE`.
+    ///   - adoptsUnmarkedFiles: Whether an existing file without an `application_id` is
+    ///     marked instead of refused.
     public init(
         applicationID: Int32,
         pageSize: Int? = nil,
