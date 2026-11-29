@@ -14,7 +14,14 @@
 /// - reading the tables ``tables`` declares (a declared view also grants the reads
 ///   it makes on its own tables);
 /// - calling the functions ``functions`` declares. A table-valued function such as
-///   `json_each` is declared as a function.
+///   `json_each` is declared as a function. A declared function never grants a
+///   table: a table or view named like a function (`length`, or one that shadows
+///   `json_each`) needs ``tables``.
+///
+/// Table and function names compare as SQLite compares identifiers: ASCII letters
+/// ignore case, every other UTF-8 byte must match. Canonically equivalent Unicode
+/// spellings with different bytes are different names, though Swift's `String`
+/// treats them as equal.
 ///
 /// Everything else is refused with ``SQLiteError/Code/notAuthorized``, naming the
 /// refused action: writes, schema changes, `ATTACH` and `DETACH`, `PRAGMA`,
@@ -29,7 +36,7 @@ public struct SQLiteConfinement: Sendable, Hashable {
     public struct TableAuthority: Sendable, Hashable {
         enum Storage: Sendable, Hashable {
             case allInMain
-            case only(Set<String>)
+            case only(Set<SQLiteIdentifierKey>)
         }
         let storage: Storage
 
@@ -38,19 +45,24 @@ public struct SQLiteConfinement: Sendable, Hashable {
         /// not tables of the schema and stay refused unless declared as functions.
         public static let allInMain = TableAuthority(storage: .allInMain)
 
-        /// Only the named tables and views of the `main` schema. Names compare
-        /// case-insensitively, as SQLite's identifiers do.
+        /// Only the named tables and views of the `main` schema. Names compare as
+        /// SQLite compares identifiers: ASCII letters ignore case, every other byte of
+        /// the UTF-8 name must match exactly. Unicode-equivalent spellings with
+        /// different bytes are different tables.
+        ///
+        /// A `Set<String>` treats canonically equivalent strings as one element, so
+        /// it can hold only one of two such spellings; that is the one permitted.
         public static func only(_ names: Set<String>) -> TableAuthority {
-            TableAuthority(storage: .only(Set(names.map(lowercasedASCII))))
+            TableAuthority(storage: .only(Set(names.map(SQLiteIdentifierKey.init))))
         }
 
-        func permits(_ table: String) -> Bool {
-            let name = lowercasedASCII(table)
+        func permits(_ table: SQLiteIdentifierKey) -> Bool {
             switch storage {
             case .allInMain:
-                return !name.hasPrefix("pragma_") && !eponymousVirtualTables.contains(name)
+                return !table.hasPrefix(pragmaPrefix) && !tableValuedFunctions.contains(table)
+                    && !otherEponymousTables.contains(table)
             case .only(let names):
-                return names.contains(name)
+                return names.contains(table)
             }
         }
     }
@@ -115,8 +127,8 @@ public struct SQLiteConfinement: Sendable, Hashable {
 
     /// The tables statements may read. Default ``TableAuthority/allInMain``.
     public var tables: TableAuthority
-    /// The SQL functions statements may call, compared case-insensitively. Default
-    /// ``defaultFunctions``.
+    /// The SQL functions statements may call. Names compare by their UTF-8 bytes,
+    /// with ASCII letters ignoring case. Default ``defaultFunctions``.
     public var functions: Set<String>
     /// SQLite's run-time limits on the connection.
     public var engineLimits: EngineLimits
@@ -171,53 +183,109 @@ public struct SQLiteConfinement: Sendable, Hashable {
         "jsonb_group_object", "json_each", "json_tree", "jsonb_each", "jsonb_tree",
     ]
 
-    /// Whether `name` is declared in ``functions``, ignoring ASCII case.
-    func permitsFunction(_ name: String) -> Bool {
-        if functions.contains(name) { return true }
-        let lowered = lowercasedASCII(name)
-        return functions.contains { lowercasedASCII($0) == lowered }
-    }
-
     func validate() throws(SQLiteError) {
         try engineLimits.validate()
-        for function in functions where lowercasedASCII(function) == "load_extension" {
+        let loadExtension = SQLiteIdentifierKey("load_extension")
+        for function in functions where SQLiteIdentifierKey(function) == loadExtension {
             throw .invalidConfiguration("load_extension can't be permitted on a confined connection")
         }
     }
 
-    /// Whether the authorizer permits an action. `arguments` are SQLite's four
-    /// authorizer strings: two action-specific ones, the database name and the
-    /// innermost view or trigger.
-    func permits(action: Int32, _ first: String?, _ second: String?, database: String?, accessor: String?) -> Bool {
-        switch action {
-        case 21, 33:  // SQLITE_SELECT, SQLITE_RECURSIVE
-            return true
-        case 20:  // SQLITE_READ: table, column
-            guard database == nil || database == "main", let table = first else { return false }
-            if tables.permits(table) || permitsFunction(table) { return true }
-            // A declared view grants the reads it makes on its own tables.
-            if let accessor, tables.permits(accessor) { return true }
-            return false
-        case 31:  // SQLITE_FUNCTION: (nil, name)
-            guard let name = second else { return false }
-            return permitsFunction(name)
-        default:
-            return false
+    /// The policy in the form the authorizer checks: identifiers as byte keys.
+    struct Authority: Sendable {
+        let tables: TableAuthority
+        let functions: Set<SQLiteIdentifierKey>
+        /// The declared functions that are table-valued (`json_each`, …): their
+        /// reads appear as reads of a table with the function's name.
+        let declaredTableFunctions: Set<SQLiteIdentifierKey>
+
+        init(_ confinement: SQLiteConfinement) {
+            tables = confinement.tables
+            functions = Set(confinement.functions.map(SQLiteIdentifierKey.init))
+            declaredTableFunctions = functions.intersection(tableValuedFunctions)
+        }
+
+        func permitsFunction(_ name: SQLiteIdentifierKey) -> Bool {
+            functions.contains(name)
+        }
+
+        /// Whether the authorizer permits an action. The arguments are SQLite's four
+        /// authorizer strings: two action-specific ones, the database name and the
+        /// innermost view or trigger. `shadowed` holds the table-valued function
+        /// names that a table or view of the schema has taken over.
+        func permits(
+            action: Int32, _ first: SQLiteIdentifierKey?, _ second: SQLiteIdentifierKey?,
+            database: SQLiteIdentifierKey?, accessor: SQLiteIdentifierKey?,
+            shadowed: Set<SQLiteIdentifierKey>
+        ) -> Bool {
+            switch action {
+            case 21, 33:  // SQLITE_SELECT, SQLITE_RECURSIVE
+                return true
+            case 20:  // SQLITE_READ: table, column
+                guard database == nil || database == mainSchema, let table = first else { return false }
+                if tables.permits(table) { return true }
+                // A declared table-valued function is read like a table of its name;
+                // a declared scalar function never grants a table. A schema object
+                // with that name shadows the function and needs table authority.
+                if declaredTableFunctions.contains(table), !shadowed.contains(table) { return true }
+                // A declared view grants the reads it makes on its own tables.
+                if let accessor, tables.permits(accessor) { return true }
+                return false
+            case 31:  // SQLITE_FUNCTION: (nil, name)
+                guard let name = second else { return false }
+                return permitsFunction(name)
+            default:
+                return false
+            }
         }
     }
 }
 
-/// Eponymous virtual tables that ``SQLiteConfinement/TableAuthority/allInMain``
-/// doesn't count as tables of the schema.
-private let eponymousVirtualTables: Set<String> = [
-    "json_each", "json_tree", "jsonb_each", "jsonb_tree", "dbstat", "sqlite_dbpage",
-    "sqlite_stmt", "sqlite_dbdata", "sqlite_dbptr", "generate_series", "carray",
-    "fts3tokenize", "fts5vocab", "zipfile", "fsdir", "completion",
-]
+/// An SQL identifier as SQLite compares it: the exact UTF-8 bytes, with ASCII
+/// letters folded to lower case. Unlike `String` equality, canonically equivalent
+/// but byte-distinct spellings stay distinct.
+struct SQLiteIdentifierKey: Hashable, Sendable {
+    let bytes: [UInt8]
 
-func lowercasedASCII(_ string: String) -> String {
-    String(decoding: string.utf8.map { (0x41...0x5A).contains($0) ? $0 + 0x20 : $0 }, as: UTF8.self)
+    init(_ string: String) {
+        bytes = string.utf8.map(foldASCII)
+    }
+
+    init(cString: UnsafePointer<CChar>) {
+        var folded: [UInt8] = []
+        var pointer = UnsafeRawPointer(cString).assumingMemoryBound(to: UInt8.self)
+        while pointer.pointee != 0 {
+            folded.append(foldASCII(pointer.pointee))
+            pointer += 1
+        }
+        bytes = folded
+    }
+
+    func hasPrefix(_ prefix: SQLiteIdentifierKey) -> Bool {
+        bytes.starts(with: prefix.bytes)
+    }
 }
+
+private func foldASCII(_ byte: UInt8) -> UInt8 {
+    (0x41...0x5A).contains(byte) ? byte + 0x20 : byte
+}
+
+private let mainSchema = SQLiteIdentifierKey("main")
+private let pragmaPrefix = SQLiteIdentifierKey("pragma_")
+/// The schema-table prefix SQLiteSwift's error messages recognize.
+let sqliteTablePrefix = SQLiteIdentifierKey("sqlite_")
+
+/// Table-valued functions whose reads the authorizer sees as table reads.
+let tableValuedFunctions: Set<SQLiteIdentifierKey> = Set([
+    "json_each", "json_tree", "jsonb_each", "jsonb_tree", "generate_series", "carray",
+].map(SQLiteIdentifierKey.init))
+
+/// Other eponymous virtual tables that ``SQLiteConfinement/TableAuthority/allInMain``
+/// doesn't count as tables of the schema.
+private let otherEponymousTables: Set<SQLiteIdentifierKey> = Set([
+    "dbstat", "sqlite_dbpage", "sqlite_stmt", "sqlite_dbdata", "sqlite_dbptr",
+    "fts3tokenize", "fts5vocab", "zipfile", "fsdir", "completion",
+].map(SQLiteIdentifierKey.init))
 
 /// A readable name for an authorizer action code, for error messages.
 func authorizerActionName(_ action: Int32) -> String {

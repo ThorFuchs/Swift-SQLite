@@ -30,6 +30,28 @@
   check a sealed file without opening it read-write; the caller's SQL still can't
   run pragmas.
 
+### Fixed
+
+- The statement cache keys statements by the exact UTF-8 bytes of their SQL.
+  Before, two SQL texts that Swift's `String` treats as equal (canonically
+  equivalent Unicode, such as a precomposed `é` and `e` + combining accent) shared
+  one cached statement, so the second ran the first's SQL. Affects every
+  connection with a statement cache since 1.0.
+- Confinement, before release: a declared function no longer grants reading a
+  table of the same name (a table named `length`, or one that shadows `json_each`);
+  only a declared table-valued function is read like a table, and only while no
+  table or view of the schema has its name. Table and function names compare by
+  their UTF-8 bytes with ASCII case folded, as SQLite compares identifiers, not by
+  `String` equality.
+- `SQLiteSource` admits only regular files: a directory, FIFO, socket or device is
+  refused with `cantOpen` before SQLite opens it. The file is opened without
+  blocking and checked on its descriptor (a FIFO without a writer no longer blocks
+  the open), and the open fails if the path names another file once SQLite has
+  opened it.
+- Internal pragmas and the schema check stay permitted when SQLite prepares them
+  again during a step after a schema change, so `integrityCheck` on a live source
+  no longer fails with a spurious `notAuthorized`.
+
 ### Changed (durability)
 
 - `vacuum(into:)` and `backup(to:)` now return only after the copy and its directory
@@ -37,6 +59,10 @@
   `appleFullFSync`). SQLite itself doesn't sync the file `VACUUM INTO` writes. A
   failed sync throws `ioError` and removes the copy. `vacuum(into:)` documents that
   its copy is in rollback mode, so it opens as an immutable `SQLiteSource`.
+  The durability is the file system's for those calls: `fsync` where
+  `F_FULLFSYNC` isn't supported, and a directory sync refused as unsupported
+  (`EINVAL`) is skipped. The destination check isn't an atomic exclusive create;
+  write copies into a private staging directory.
 
 ### Changed
 

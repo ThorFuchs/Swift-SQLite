@@ -200,14 +200,15 @@ public final class SQLiteSource: Sendable {
             try await connection.run(token: token) { (core) throws(SQLiteError) in
                 let path = try resolveSourcePath(configuration.path)
                 core.resolvedPath = path
-                if configuration.mode == .immutable {
-                    try checkRollbackHeader(path: path)
-                }
+                let admitted = try admitRegularFile(path, requireRollbackHeader: configuration.mode == .immutable)
                 try core.open()
+                // The file SQLite opened must be the one admitted, not a replacement.
+                try checkSameFile(path, as: admitted)
                 try core.configureSource(configuration.confinement)
                 // Reads the schema once, so an unusable WAL or a non-database file
                 // fails here rather than at the first query.
                 _ = try core.scalarInternal("SELECT count(*) FROM sqlite_schema")
+                try core.refreshShadowedTableFunctions()
                 if let identity = configuration.fileIdentity {
                     try core.verifyFileIdentityReadOnly(identity)
                 }
@@ -242,6 +243,16 @@ public final class SQLiteSource: Sendable {
         defer { pool.release(slot) }
         return try await connection.run(token: token) { (core) throws(SQLiteError) -> T in
             try core.execInternal("BEGIN DEFERRED")
+            // A live file's schema can change between reads; checked in this read's
+            // snapshot, before the body's first statement.
+            if self.configuration.mode == .live {
+                do throws(SQLiteError) {
+                    try core.refreshShadowedTableFunctions()
+                } catch {
+                    core.rollbackIfNeeded()
+                    throw error
+                }
+            }
             let transaction = SQLiteTransaction(core: core, kind: .read)
             defer { transaction.invalidate() }
             do throws(SQLiteError) {
@@ -347,7 +358,8 @@ public final class SQLiteSource: Sendable {
 }
 
 /// Resolves the directories in `path` (`realpath`), keeping the last component as
-/// it is, and refuses a last component that is a symbolic link or missing.
+/// it is, and refuses a last component that is missing or not a regular file (a
+/// symbolic link, directory, FIFO, socket or device).
 /// `SQLITE_OPEN_NOFOLLOW` refuses a symbolic link anywhere in the path, and common
 /// directories such as macOS's `/var` and `/tmp` are links.
 private func resolveSourcePath(_ path: String) throws(SQLiteError) -> String {
@@ -368,25 +380,73 @@ private func resolveSourcePath(_ path: String) throws(SQLiteError) -> String {
         throw cantOpen("the source file doesn't exist or can't be inspected (errno \(errno)): \(path)")
     }
     // mode_t and the S_IF* constants have different integer types per platform.
-    guard UInt32(info.st_mode) & UInt32(S_IFMT) != UInt32(S_IFLNK) else {
-        throw cantOpen("the source file is a symbolic link: \(path)")
-    }
+    try requireRegular(mode: UInt32(info.st_mode), path: path)
     return full
+}
+
+/// Refuses a file type other than a regular file, naming the type.
+private func requireRegular(mode: UInt32, path: String) throws(SQLiteError) {
+    let type = mode & UInt32(S_IFMT)
+    guard type != UInt32(S_IFREG) else { return }
+    let name = switch type {
+    case UInt32(S_IFLNK): "a symbolic link"
+    case UInt32(S_IFDIR): "a directory"
+    case UInt32(S_IFIFO): "a FIFO"
+    case UInt32(S_IFSOCK): "a socket"
+    case UInt32(S_IFCHR), UInt32(S_IFBLK): "a device"
+    default: "not a regular file"
+    }
+    throw cantOpen("the source file is \(name), not a regular file: \(path)")
+}
+
+/// A file's device and inode.
+private struct AdmittedFile: Equatable {
+    let device: UInt64
+    let inode: UInt64
+}
+
+/// Opens `path` without following a symbolic link and without blocking (a FIFO
+/// would otherwise wait for a writer), requires a regular file on the open
+/// descriptor and, for an immutable source, a SQLite header in rollback mode
+/// (bytes 18 and 19 are 1).
+private func admitRegularFile(_ path: String, requireRollbackHeader: Bool) throws(SQLiteError) -> AdmittedFile {
+    let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    guard descriptor >= 0 else {
+        let reason = errno == ELOOP ? "is a symbolic link" : "can't be opened (errno \(errno))"
+        throw cantOpen("the source file \(reason): \(path)")
+    }
+    defer { close(descriptor) }
+    var info = stat()
+    guard fstat(descriptor, &info) == 0 else {
+        throw cantOpen("the source file can't be inspected (errno \(errno)): \(path)")
+    }
+    try requireRegular(mode: UInt32(info.st_mode), path: path)
+    let admitted = AdmittedFile(device: UInt64(info.st_dev), inode: UInt64(info.st_ino))
+    if requireRollbackHeader {
+        try checkRollbackHeader(descriptor: descriptor, path: path)
+    }
+    return admitted
+}
+
+/// Requires `path` to still be the regular file admitted before SQLite opened it.
+private func checkSameFile(_ path: String, as admitted: AdmittedFile) throws(SQLiteError) {
+    var info = stat()
+    guard lstat(path, &info) == 0 else {
+        throw cantOpen("the source file disappeared while it was opened (errno \(errno)): \(path)")
+    }
+    try requireRegular(mode: UInt32(info.st_mode), path: path)
+    guard AdmittedFile(device: UInt64(info.st_dev), inode: UInt64(info.st_ino)) == admitted else {
+        throw cantOpen("the source file was replaced while it was opened: \(path)")
+    }
 }
 
 private func cantOpen(_ message: String) -> SQLiteError {
     .sqlite(code: SQLiteResultCode(rawValue: SQLITE_CANTOPEN), message: message)
 }
 
-/// Reads the first 100 bytes of the file (without following a symbolic link) and
-/// requires a SQLite header in rollback mode (bytes 18 and 19 are 1).
-private func checkRollbackHeader(path: String) throws(SQLiteError) {
-    let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-    guard descriptor >= 0 else {
-        let reason = errno == ELOOP ? "is a symbolic link" : "can't be opened (errno \(errno))"
-        throw .sqlite(code: SQLiteResultCode(rawValue: SQLITE_CANTOPEN), message: "the source file \(reason): \(path)")
-    }
-    defer { close(descriptor) }
+/// Reads the first 100 bytes of an open file and requires a SQLite header in
+/// rollback mode (bytes 18 and 19 are 1).
+private func checkRollbackHeader(descriptor: Int32, path: String) throws(SQLiteError) {
     var header = [UInt8](repeating: 0, count: 100)
     var filled = 0
     while filled < header.count {
@@ -410,6 +470,33 @@ private func checkRollbackHeader(path: String) throws(SQLiteError) {
 }
 
 extension SQLiteConnectionCore {
+    /// Records which declared table-valued functions (`json_each`, …) a table or
+    /// view of the schema shadows: SQLite then reads that object, and the read
+    /// needs table authority rather than function authority.
+    func refreshShadowedTableFunctions() throws(SQLiteError) {
+        guard let authority, !authority.declaredTableFunctions.isEmpty else { return }
+        let db = try handle()
+        var statement: OpaquePointer?
+        // SQLiteSwift's own fixed statement, also when SQLite prepares it again
+        // during a step after a schema change.
+        internalStatement = true
+        defer { internalStatement = false }
+        let rc = sqlite3_prepare_v2(
+            db, "SELECT name FROM main.sqlite_schema WHERE type IN ('table', 'view')", -1, &statement, nil)
+        guard rc == SQLITE_OK, let statement else { throw error(rc) }
+        defer { sqlite3_finalize(statement) }
+        var shadowed: Set<SQLiteIdentifierKey> = []
+        while true {
+            let step = sqlite3_step(statement)
+            if step == SQLITE_DONE { break }
+            guard step == SQLITE_ROW else { throw error(step) }
+            guard let text = sqlite3_column_text(statement, 0) else { continue }
+            let key = SQLiteIdentifierKey(cString: UnsafeRawPointer(text).assumingMemoryBound(to: CChar.self))
+            if authority.declaredTableFunctions.contains(key) { shadowed.insert(key) }
+        }
+        shadowedTableFunctions = shadowed
+    }
+
     /// Applies the confinement's settings to a freshly opened source connection and
     /// reads each one back.
     func configureSource(_ confinement: SQLiteConfinement) throws(SQLiteError) {

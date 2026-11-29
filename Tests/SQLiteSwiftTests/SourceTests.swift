@@ -355,7 +355,7 @@ struct ConfinementTests {
         }
         let error = await refusal(sql, on: source)
         #expect(code(error) == .notAuthorized, "\(String(describing: error))")
-        #expect(error?.reason?.contains("sqlite_version()") == true)
+        #expect(error?.reason?.contains("sqlite_version()") == true, "\(String(describing: error))")
         await source.close()
         await database.close()
     }
