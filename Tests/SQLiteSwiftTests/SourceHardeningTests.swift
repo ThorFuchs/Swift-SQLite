@@ -29,6 +29,7 @@ private func sealedDatabase(_ directory: SQLiteTemporaryDirectory, _ sql: String
     return sealed
 }
 
+#if os(macOS) || os(Linux)
 /// Whether the ThreadSanitizer runtime is loaded; its child processes abort at
 /// launch, so exit tests run only in the unsanitized jobs.
 private let threadSanitizerIsActive: Bool = {
@@ -39,6 +40,7 @@ private let threadSanitizerIsActive: Bool = {
     #endif
     return dlsym(everywhere, "__tsan_init") != nil
 }()
+#endif
 
 private func refusal(_ sql: String, on source: SQLiteSource) async -> SQLiteError? {
     await caught { try await source.read { (tx) throws(SQLiteError) in try tx.queryRaw(sql, []) } }
@@ -183,6 +185,7 @@ struct SourceHardeningTests {
         }
     }
 
+    #if os(macOS) || os(Linux)  // exit tests need a child process
     /// Runs in a child process with an alarm: a FIFO without a writer would block a
     /// plain `open` forever, and the alarm turns that into a failed exit instead of
     /// a hung test run.
@@ -202,6 +205,7 @@ struct SourceHardeningTests {
             exit(0)
         }
     }
+    #endif
 
     // MARK: Limits on a source
 
