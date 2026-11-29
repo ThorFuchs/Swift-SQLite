@@ -283,6 +283,12 @@ journal-mode change, plus a default-deny policy for what SQL may do.
    - Is the copy durable, including its directory entry, before it is reported done?
    - Can the result be checked without opening it read-write?
 
+   Answered: `vacuum(into:)` writes a rollback-mode copy (`backup(to:)` keeps the
+   source's journal mode), but SQLite doesn't sync it. The missing primitive was
+   durability: both copies now return only after the file and its directory entry
+   are synced. `SQLiteSource.integrityCheck()` checks a sealed file without
+   opening it read-write.
+
    Only a missing reusable primitive is added; there is no publish workflow.
    Content schema, generation metadata and publication policy stay in Content
    Collections.

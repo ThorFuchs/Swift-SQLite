@@ -33,6 +33,26 @@ and choosing the order of results, stays with your code.
   or rollback mode. A WAL database needs its `-wal` and `-shm` files; when they
   can't be used, the open fails instead of falling back.
 
+### Seal a file for immutable reading
+
+Build the data in a private store, then write a sealed copy and check it without
+opening it read-write:
+
+```swift
+let store = try await SQLiteDatabase.open(.rollbackStore(path: stagingPath), migrations: migrations)
+// … write the data …
+try await store.vacuum(into: artifactPath)   // rollback mode, synced with its directory entry
+await store.close()
+
+let artifact = try await SQLiteSource.open(SQLiteSourceConfiguration(path: artifactPath, mode: .immutable))
+guard try await artifact.integrityCheck().isIntact else { … }
+```
+
+``SQLiteDatabase/vacuum(into:limits:)`` writes a compact, self-contained file in
+rollback mode and returns only after the file and its directory entry reached
+stable storage. Naming, publishing and replacing artifacts stays with your
+application.
+
 ### Confine what SQL may do
 
 ``SQLiteConfinement`` denies by default. It permits `SELECT`, reading the declared
