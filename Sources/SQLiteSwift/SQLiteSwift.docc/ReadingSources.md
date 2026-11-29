@@ -28,10 +28,17 @@ and choosing the order of results, stays with your code.
 - ``SQLiteSourceMode/immutable``: a standalone file that doesn't change while it is
   open, such as a sealed artifact. It must be in rollback mode;
   ``SQLiteDatabase/vacuum(into:limits:)`` writes such a file. No locks, no sidecar
-  files.
+  files. SQLite trusts that the file is complete and unchanging: a rollback header
+  alone doesn't prove that no recovery is pending, so open only a file your
+  producer sealed cleanly (see below) and never one that is still being written.
 - ``SQLiteSourceMode/live``: a database another connection may still write, in WAL
   or rollback mode. A WAL database needs its `-wal` and `-shm` files; when they
   can't be used, the open fails instead of falling back.
+
+In both modes the path must name a regular file. A symbolic link, directory,
+FIFO, socket or device is refused with ``SQLiteError/Code/cantOpen`` before SQLite
+opens it; the file is opened without blocking and checked on its descriptor, and
+the open fails if the path names a different file once SQLite has opened it.
 
 ### Seal a file for immutable reading
 
@@ -50,8 +57,14 @@ guard try await artifact.integrityCheck().isIntact else { … }
 
 ``SQLiteDatabase/vacuum(into:limits:)`` writes a compact, self-contained file in
 rollback mode and returns only after the file and its directory entry reached
-stable storage. Naming, publishing and replacing artifacts stays with your
-application.
+stable storage, as far as the file system provides it: `F_FULLFSYNC` on Apple
+platforms where the file system supports it, otherwise `fsync`; a directory sync
+the file system refuses as unsupported (`EINVAL`) is skipped.
+
+Naming, publishing and replacing artifacts stays with your application. The check
+that the destination doesn't exist yet is not an atomic, exclusive create: write
+copies into a private, uniquely named staging directory that no other process
+writes, then publish from there.
 
 ### Confine what SQL may do
 
@@ -62,7 +75,10 @@ tables and calling the declared functions; everything else throws
 statement anew, for example after another process changed the schema.
 
 Each source is bounded: reads need a finite timeout and instruction budget, and row
-and byte limits apply as on ``SQLiteDatabase``.
+and byte limits apply as on ``SQLiteDatabase``. These limits bound SQLite's work;
+they are not a guarantee against an operating-system file operation that blocks
+(a slow or hung network file system, for example), and they don't bound the
+process's memory use.
 
 ### What it does not do
 

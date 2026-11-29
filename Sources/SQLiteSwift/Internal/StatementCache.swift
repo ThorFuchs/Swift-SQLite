@@ -9,11 +9,19 @@ internal import SQLite3
 /// A bounded least-recently-used cache of prepared statements for one connection.
 ///
 /// Used only on the connection's worker thread. Evicted statements are finalized.
+/// Statements are keyed by the exact UTF-8 bytes of their SQL: Swift's `String`
+/// equality treats canonically equivalent text as equal, SQLite doesn't.
 final class SQLiteStatementCache {
+    /// The SQL text's exact UTF-8 bytes.
+    struct Key: Hashable {
+        let bytes: [UInt8]
+        init(_ sql: String) { bytes = Array(sql.utf8) }
+    }
+
     let capacity: Int
-    private var statements: [String: OpaquePointer] = [:]
+    private var statements: [Key: OpaquePointer] = [:]
     /// Least recently used first.
-    private var order: [String] = []
+    private var order: [Key] = []
 
     init(capacity: Int) {
         self.capacity = capacity
@@ -21,7 +29,8 @@ final class SQLiteStatementCache {
 
     var count: Int { statements.count }
 
-    func lookup(_ sql: String) -> OpaquePointer? {
+    func lookup(_ text: String) -> OpaquePointer? {
+        let sql = Key(text)
         guard let statement = statements[sql] else { return nil }
         if let index = order.firstIndex(of: sql), index != order.count - 1 {
             order.remove(at: index)
@@ -32,8 +41,9 @@ final class SQLiteStatementCache {
 
     /// Stores a statement. Returns `false` (and leaves ownership with the caller) if
     /// caching is disabled.
-    func insert(_ sql: String, _ statement: OpaquePointer) -> Bool {
+    func insert(_ text: String, _ statement: OpaquePointer) -> Bool {
         guard capacity > 0 else { return false }
+        let sql = Key(text)
         if let existing = statements[sql] {
             sqlite3_finalize(existing)
             order.removeAll { $0 == sql }

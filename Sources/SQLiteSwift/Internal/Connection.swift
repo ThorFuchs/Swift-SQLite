@@ -118,6 +118,11 @@ final class SQLiteConnectionCore: @unchecked Sendable {
     var internalStatement = false
     /// The default-deny policy of a confined connection, or `nil`.
     let confinement: SQLiteConfinement?
+    /// The confinement as the authorizer checks it, or `nil`.
+    let authority: SQLiteConfinement.Authority?
+    /// Declared table-valued function names that a table or view of the schema
+    /// shadows (worker thread only); reading them needs table authority.
+    var shadowedTableFunctions: Set<SQLiteIdentifierKey> = []
     /// The action the authorizer refused last (worker thread only), for the error.
     var lastDenial: String?
     /// The path a source opens instead of the configured one, with the directories
@@ -135,6 +140,7 @@ final class SQLiteConnectionCore: @unchecked Sendable {
         self.role = role
         self.configuration = configuration
         self.confinement = confinement
+        self.authority = confinement.map(SQLiteConfinement.Authority.init)
         self.cache = SQLiteStatementCache(capacity: configuration.limits.statementCacheCapacity)
     }
 
@@ -286,16 +292,27 @@ final class SQLiteConnectionCore: @unchecked Sendable {
     }
 
     fileprivate func authorize(
-        action: Int32, _ first: String?, _ second: String?, database: String?, accessor: String?
+        action: Int32, _ firstC: UnsafePointer<CChar>?, _ secondC: UnsafePointer<CChar>?,
+        database databaseC: UnsafePointer<CChar>?, accessor accessorC: UnsafePointer<CChar>?
     ) -> Int32 {
         if internalStatement { return SQLITE_OK }
-        guard let confinement else {
+        guard let authority else {
             // SQLITE_TRANSACTION: BEGIN/COMMIT/ROLLBACK are owned by SQLiteSwift.
             return action == SQLITE_TRANSACTION ? SQLITE_DENY : SQLITE_OK
         }
-        if confinement.permits(action: action, first, second, database: database, accessor: accessor) {
+        // Identifiers are compared by their bytes, never as Swift strings: SQLite
+        // treats canonically equivalent spellings as different names.
+        let firstKey = firstC.map(SQLiteIdentifierKey.init(cString:))
+        if authority.permits(
+            action: action, firstKey, secondC.map(SQLiteIdentifierKey.init(cString:)),
+            database: databaseC.map(SQLiteIdentifierKey.init(cString:)),
+            accessor: accessorC.map(SQLiteIdentifierKey.init(cString:)), shadowed: shadowedTableFunctions
+        ) {
             return SQLITE_OK
         }
+        let first = firstC.map { String(cString: $0) }
+        let second = secondC.map { String(cString: $0) }
+        let database = databaseC.map { String(cString: $0) }
         var denial = authorizerActionName(action)
         switch action {
         case SQLITE_READ: denial += " of table \(first ?? "?")" + (database.map { $0 == "main" ? "" : " in schema \($0)" } ?? "")
@@ -307,7 +324,7 @@ final class SQLiteConnectionCore: @unchecked Sendable {
         }
         // CREATE, DROP and ALTER first ask to write SQLite's schema table, and stop there.
         if (action == SQLITE_INSERT || action == SQLITE_UPDATE || action == SQLITE_DELETE),
-           let table = first, lowercasedASCII(table).hasPrefix("sqlite_") {
+           let table = first, let firstKey, firstKey.hasPrefix(sqliteTablePrefix) {
             denial = "schema change (\(authorizerActionName(action)) on \(table))"
         }
         if lastDenial == nil {
@@ -619,13 +636,11 @@ private func authorizerCallback(
 ) -> Int32 {
     guard let context else { return SQLITE_DENY }
     let core = Unmanaged<SQLiteConnectionCore>.fromOpaque(context).takeUnretainedValue()
-    guard core.confinement != nil, !core.internalStatement else {
-        // Unconfined connections only need the action; skip the string copies.
+    guard core.authority != nil, !core.internalStatement else {
+        // Unconfined connections only need the action; skip the identifier copies.
         return core.authorize(action: action, nil, nil, database: nil, accessor: nil)
     }
-    return core.authorize(
-        action: action, first.map { String(cString: $0) }, second.map { String(cString: $0) },
-        database: database.map { String(cString: $0) }, accessor: accessor.map { String(cString: $0) })
+    return core.authorize(action: action, first, second, database: database, accessor: accessor)
 }
 
 /// Percent-encodes a path for a `file:` URI: everything but unreserved characters

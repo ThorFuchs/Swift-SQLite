@@ -324,6 +324,12 @@ There is no model-layer or ORM dependency.
   - it produces the same prepared records and the exact 781-byte HTML;
   - the database is closed and its temporary source files are removed before
     rendering.
+- **Consumer architecture review** (29 November 2026, candidate `9923f9b`): the
+  architecture was accepted, with three findings to close before the tag, each now
+  with a RED/GREEN witness. (A) A declared function no longer grants a table of the
+  same name. (B) Identifiers and statement-cache keys compare by bytes, not by
+  `String` equality. (C) Sources admit only regular files, opened without blocking.
+  The durability, publication and immutable-mode wording was tightened as well.
 
 ### By demand (was 0.3.0, then 1.1.0, then 1.3.0+): image and locks
 

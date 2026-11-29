@@ -54,10 +54,15 @@ extension SQLiteDatabase {
     /// The destination must not exist; nothing is ever overwritten. If the backup
     /// fails or is stopped, the partial file is removed.
     ///
-    /// It returns only after the copy and its directory entry reached stable storage
-    /// (`fsync`, and `F_FULLFSYNC` on Apple platforms with
-    /// ``SQLiteConfiguration/appleFullFSync``). The copy keeps the source's journal
-    /// mode; for a self-contained rollback-mode file use ``vacuum(into:limits:)``.
+    /// It returns only after the copy and its directory entry were synced: `fsync`,
+    /// preceded on Apple platforms with ``SQLiteConfiguration/appleFullFSync`` by
+    /// `F_FULLFSYNC` where the file system supports it. A directory sync the file
+    /// system refuses as unsupported (`EINVAL`) is skipped. The durability is the
+    /// file system's for those calls. The copy keeps the source's journal mode; for a
+    /// self-contained rollback-mode file use ``vacuum(into:limits:)``.
+    ///
+    /// The check that `path` doesn't exist is not an atomic, exclusive create; use a
+    /// destination no other process writes, such as a private staging directory.
     ///
     /// - Parameters:
     ///   - path: The new file.
@@ -103,9 +108,14 @@ extension SQLiteDatabase {
     /// exist; a stopped or failed copy is removed.
     ///
     /// SQLite doesn't sync the file `VACUUM INTO` writes. This method does: it
-    /// returns only after the copy and its directory entry reached stable storage
-    /// (`fsync`, and `F_FULLFSYNC` on Apple platforms with
-    /// ``SQLiteConfiguration/appleFullFSync``).
+    /// returns only after the copy and its directory entry were synced: `fsync`,
+    /// preceded on Apple platforms with ``SQLiteConfiguration/appleFullFSync`` by
+    /// `F_FULLFSYNC` where the file system supports it. A directory sync the file
+    /// system refuses as unsupported (`EINVAL`) is skipped. The durability is the
+    /// file system's for those calls.
+    ///
+    /// The check that `path` doesn't exist is not an atomic, exclusive create; use a
+    /// destination no other process writes, such as a private staging directory.
     ///
     /// - Parameters:
     ///   - path: The new file.
@@ -345,10 +355,11 @@ extension SQLiteConnectionCore {
     func integrityRows(_ sql: String) throws(SQLiteError) -> [String] {
         let db = try handle()
         var statement: OpaquePointer?
-        // SQLiteSwift's own pragma: permitted on confined connections too.
+        // SQLiteSwift's own pragma: permitted on confined connections too, also
+        // when SQLite prepares it again during a step after a schema change.
         internalStatement = true
+        defer { internalStatement = false }
         let rc = sqlite3_prepare_v2(db, sql, -1, &statement, nil)
-        internalStatement = false
         guard rc == SQLITE_OK, let statement else { throw error(rc) }
         defer { sqlite3_finalize(statement) }
         var rows: [String] = []
