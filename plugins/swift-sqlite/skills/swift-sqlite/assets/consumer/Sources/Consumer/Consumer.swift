@@ -2,7 +2,9 @@
 // Canonical executable recipes for the swift-sqlite skill. Public API only.
 // Every `// RECIPE id` marker is listed in references/recipes.md.
 import Foundation
+import JSON
 import SQLiteSwift
+import SQLiteSwiftJSON
 import SQLiteSwiftModelContext
 import SQLiteSwiftModels
 import SQLiteSwiftTesting
@@ -536,6 +538,55 @@ func jsonPredicates() async throws {
     await database.close()
 }
 
+// RECIPE canonical-json
+struct SignedDocument: SQLiteRecord {
+    var id: String
+    var body: JSON
+
+    static let idColumn = SQLiteColumn("id", \SignedDocument.id, .text)
+    // RFC 8785 bytes in a BLOB: equal JSON values give equal bytes (trait SwiftJSON).
+    static let bodyColumn = SQLiteColumn("body", \SignedDocument.body, .canonicalJSON)
+    static let descriptor = SQLiteRecordDescriptor(table: "signed", key: idColumn, columns: bodyColumn) {
+        row throws(SQLiteError) in
+        SignedDocument(id: try row.value(idColumn), body: try row.value(bodyColumn))
+    }
+}
+
+let signedMigrations = [
+    SQLiteMigration(version: 1, name: "signed", sql: """
+        CREATE TABLE signed (
+            id TEXT PRIMARY KEY, body BLOB NOT NULL,
+            revision INTEGER NOT NULL CHECK (revision >= 1), incarnation BLOB NOT NULL);
+        """),
+    SQLiteModelSchema.migration(version: 2),
+]
+
+func canonicalJSON() async throws {
+    let database = try await SQLiteDatabase.open(.inMemory(), migrations: signedMigrations)
+    let a = SignedDocument(id: "a", body: try JSON.parse(#"{"b":2,"a":[1,"x"]}"#))
+    let b = SignedDocument(id: "b", body: try JSON.parse(#"{ "a": [1, "x"], "b": 2 }"#))
+    try await database.write { tx throws(SQLiteError) in
+        try tx.verifySchema(for: SignedDocument.self)
+        _ = try tx.insert(a)
+        _ = try tx.insert(b)
+    }
+    let (distinct, bytes, stored) = try await database.read { tx throws(SQLiteError) in
+        (try tx.scalar("SELECT count(DISTINCT body) FROM signed"),
+         try tx.scalar("SELECT body FROM signed WHERE id = 'a'"),
+         try tx.fetch(SignedDocument.self, id: "b"))
+    }
+    try check("canonical-equal-bytes", distinct == .integer(1))
+    try check("canonical-bytes", bytes == .blob(Array(#"{"a":[1,"x"],"b":2}"#.utf8)))
+    try check("canonical-round-trip", stored?.value.body == a.body)
+    // A number canonical JSON can't spell exactly is refused, not rounded.
+    let tooPrecise = SignedDocument(id: "n", body: try JSON.parse(#"{"n":9007199254740993}"#))
+    let refused = await sqliteError {
+        try await database.write { tx throws(SQLiteError) in _ = try tx.insert(tooPrecise) }
+    }
+    try check("canonical-exact", refused?.code == .invalidArgument)
+    await database.close()
+}
+
 @main
 enum SwiftSQLiteKit {
     static func main() async throws {
@@ -561,6 +612,7 @@ enum SwiftSQLiteKit {
         try await customSQL()
         try await jsonInSQL()
         try await jsonPredicates()
+        try await canonicalJSON()
         print("KIT_RECIPES all passed")
     }
 }

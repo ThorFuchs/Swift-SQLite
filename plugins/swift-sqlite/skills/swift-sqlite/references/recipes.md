@@ -3,7 +3,7 @@
 Use the relevant function in the [canonical executable source](../assets/consumer/Sources/Consumer/Consumer.swift).
 Every Swift example in this kit is compiled and run as part of that consumer; there
 are no separately maintained Markdown Swift snippets. The [manifest](../assets/consumer/Package.swift)
-imports all four products for acceptance; a real target imports only what it uses.
+imports every product (with the `SwiftJSON` trait) for acceptance; a real target imports only what it uses.
 
 | Marker / function | Since | Minimal imports | Behavior asserted |
 | --- | --- | --- | --- |
@@ -29,9 +29,10 @@ imports all four products for acceptance; a real target imports only what it use
 | custom-sql / customSQL | 1.2 | SQLiteSwift, SQLiteSwiftModels | A join with a bound value and its own ordering maps to records by column name |
 | json-sql / jsonInSQL | 1.3 | SQLiteSwift | JSONB storage with a validity check, path filter, `json_each` array search, an exact integer above 2^53 |
 | json-predicates / jsonPredicates | 1.3 | SQLiteSwift | Typed path predicates (`equals`, `contains`, `greaterThan`) in a keyset page; an unsafe path is refused |
+| canonical-json / canonicalJSON | 1.4 | SQLiteSwift, SQLiteSwiftModels, SQLiteSwiftJSON, JSON (trait `SwiftJSON`) | Two spellings of one value store identical RFC 8785 bytes and round-trip; an inexact number is refused with `invalidArgument` |
 
 Copy the asset consumer into a fresh directory outside a library checkout before
-running it. It resolves public HTTPS exact 1.3.0 and writes `Package.resolved` and
+running it. It resolves public HTTPS exact 1.4.0 (and Swift-JSON 1.10.0+) and writes `Package.resolved` and
 `.build` there. Run it in Debug and Release (`swift run -c release Consumer`);
 failed checks throw and exit nonzero. A printed line is not the acceptance
 predicate; the exit status is.
