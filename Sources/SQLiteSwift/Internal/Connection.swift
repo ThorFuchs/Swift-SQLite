@@ -5,6 +5,7 @@ internal import CSQLiteSwift
 #else
 internal import SQLite3
 #endif
+internal import CSQLiteSwiftSupport
 import Synchronization
 
 #if canImport(Darwin)
@@ -27,6 +28,9 @@ enum ConnectionRole: Sendable, Equatable {
     /// A short-lived read-write connection for maintenance that must not occupy the
     /// writer (``SQLiteDatabase/vacuum(into:limits:)``). It never creates the file.
     case maintenance
+    /// The one connection of an ``SQLiteSource``: read-only, never creates the file,
+    /// never writes, opened in the given mode.
+    case source(SQLiteSourceMode)
 
     var threadName: String {
         switch self {
@@ -34,6 +38,7 @@ enum ConnectionRole: Sendable, Equatable {
         case .reader(let index): "sqliteswift.r\(index)"
         case .probe: "sqliteswift.p"
         case .maintenance: "sqliteswift.m"
+        case .source: "sqliteswift.s"
         }
     }
 }
@@ -108,8 +113,16 @@ final class SQLiteConnectionCore: @unchecked Sendable {
     let cache: SQLiteStatementCache
     /// The job running right now (worker thread only).
     var activeToken: SQLiteJobToken?
-    /// Allows `BEGIN`/`COMMIT`/`ROLLBACK` while SQLiteSwift itself runs them.
-    var allowTransactionControl = false
+    /// Set while SQLiteSwift runs its own statements (transaction control, pragmas
+    /// and their readback); the authorizer permits them.
+    var internalStatement = false
+    /// The default-deny policy of a confined connection, or `nil`.
+    let confinement: SQLiteConfinement?
+    /// The action the authorizer refused last (worker thread only), for the error.
+    var lastDenial: String?
+    /// The path a source opens instead of the configured one, with the directories
+    /// in it resolved (worker thread only).
+    var resolvedPath: String?
     private var busyStart = ContinuousClock.now
     /// VM instructions the active job has used, in steps of the check interval.
     var instructionsUsed = 0
@@ -118,9 +131,10 @@ final class SQLiteConnectionCore: @unchecked Sendable {
     /// Shared with other threads; guards `sqlite3_interrupt`.
     let interrupt = SQLiteLocked(InterruptState())
 
-    init(role: ConnectionRole, configuration: SQLiteConfiguration) {
+    init(role: ConnectionRole, configuration: SQLiteConfiguration, confinement: SQLiteConfinement? = nil) {
         self.role = role
         self.configuration = configuration
+        self.confinement = confinement
         self.cache = SQLiteStatementCache(capacity: configuration.limits.statementCacheCapacity)
     }
 
@@ -132,6 +146,9 @@ final class SQLiteConnectionCore: @unchecked Sendable {
         case .writer: flags |= SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
         case .reader, .probe: flags |= SQLITE_OPEN_READONLY
         case .maintenance: flags |= SQLITE_OPEN_READWRITE
+        case .source(let mode):
+            flags |= SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_PRIVATECACHE
+            if mode == .immutable { flags |= SQLITE_OPEN_URI }
         }
         if case .inMemory = configuration.storage {
             flags |= SQLITE_OPEN_MEMORY
@@ -151,6 +168,14 @@ final class SQLiteConnectionCore: @unchecked Sendable {
         }
     }
 
+    /// The name passed to `sqlite3_open_v2`: the path, or for an immutable source a
+    /// URI that SQLiteSwift builds itself (never one the caller passes).
+    var openName: String {
+        let path = resolvedPath ?? self.path
+        guard case .source(.immutable) = role else { return path }
+        return "file:" + percentEncodedPath(path) + "?immutable=1"
+    }
+
     func open() throws(SQLiteError) {
         // Initialize SQLite once, before connections on several threads open at the
         // same time; SQLite's implicit initialization inside sqlite3_open_v2 is racy.
@@ -159,7 +184,7 @@ final class SQLiteConnectionCore: @unchecked Sendable {
         }
         var handle: OpaquePointer?
         let flags = Self.openFlags(role: role, configuration: configuration)
-        let rc = sqlite3_open_v2(path, &handle, flags, nil)
+        let rc = sqlite3_open_v2(openName, &handle, flags, nil)
         guard rc == SQLITE_OK, let handle else {
             let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "cannot open database"
             sqlite3_close_v2(handle)
@@ -193,6 +218,12 @@ final class SQLiteConnectionCore: @unchecked Sendable {
         let primary = code & 0xFF
         if primary == SQLITE_BUSY || primary == SQLITE_INTERRUPT, let stop = activeToken?.stopError {
             return stop
+        }
+        // A refused action fails with SQLITE_AUTH, a refused function with SQLITE_ERROR
+        // ("not authorized to use function"); both only after the authorizer refused.
+        if primary == SQLITE_AUTH || primary == SQLITE_ERROR, confinement != nil, let denial = lastDenial {
+            lastDenial = nil
+            return .notAuthorized(denial)
         }
         let message = db.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown error"
         return SQLiteError.make(code: code, message: message)
@@ -254,12 +285,35 @@ final class SQLiteConnectionCore: @unchecked Sendable {
         return token.checkDeadline() ? 1 : 0
     }
 
-    fileprivate func authorize(action: Int32) -> Int32 {
-        // SQLITE_TRANSACTION: BEGIN/COMMIT/ROLLBACK are owned by SQLiteSwift.
-        if action == SQLITE_TRANSACTION && !allowTransactionControl {
-            return SQLITE_DENY
+    fileprivate func authorize(
+        action: Int32, _ first: String?, _ second: String?, database: String?, accessor: String?
+    ) -> Int32 {
+        if internalStatement { return SQLITE_OK }
+        guard let confinement else {
+            // SQLITE_TRANSACTION: BEGIN/COMMIT/ROLLBACK are owned by SQLiteSwift.
+            return action == SQLITE_TRANSACTION ? SQLITE_DENY : SQLITE_OK
         }
-        return SQLITE_OK
+        if confinement.permits(action: action, first, second, database: database, accessor: accessor) {
+            return SQLITE_OK
+        }
+        var denial = authorizerActionName(action)
+        switch action {
+        case SQLITE_READ: denial += " of table \(first ?? "?")" + (database.map { $0 == "main" ? "" : " in schema \($0)" } ?? "")
+        case SQLITE_FUNCTION: denial += " of \(second ?? "?")()"
+        case SQLITE_PRAGMA: denial += " \(first ?? "?")"
+        case SQLITE_ATTACH: denial += " \(first ?? "")"
+        case SQLITE_INSERT, SQLITE_UPDATE, SQLITE_DELETE: denial += " on \(first ?? "?")"
+        default: break
+        }
+        // CREATE, DROP and ALTER first ask to write SQLite's schema table, and stop there.
+        if (action == SQLITE_INSERT || action == SQLITE_UPDATE || action == SQLITE_DELETE),
+           let table = first, lowercasedASCII(table).hasPrefix("sqlite_") {
+            denial = "schema change (\(authorizerActionName(action)) on \(table))"
+        }
+        if lastDenial == nil {
+            lastDenial = denial + " is not permitted by the connection's confinement"
+        }
+        return SQLITE_DENY
     }
 
     // MARK: Internal statements
@@ -268,8 +322,8 @@ final class SQLiteConnectionCore: @unchecked Sendable {
     /// subject to the cancellation check.
     func execInternal(_ sql: String) throws(SQLiteError) {
         let db = try handle()
-        allowTransactionControl = true
-        defer { allowTransactionControl = false }
+        internalStatement = true
+        defer { internalStatement = false }
         let rc = sqlite3_exec(db, sql, nil, nil, nil)
         guard rc == SQLITE_OK else { throw error(rc) }
     }
@@ -278,7 +332,9 @@ final class SQLiteConnectionCore: @unchecked Sendable {
     func scalarInternal(_ sql: String) throws(SQLiteError) -> SQLiteValue {
         let db = try handle()
         var statement: OpaquePointer?
+        internalStatement = true
         let rc = sqlite3_prepare_v2(db, sql, -1, &statement, nil)
+        internalStatement = false
         guard rc == SQLITE_OK, let statement else { throw error(rc) }
         defer { sqlite3_finalize(statement) }
         let step = sqlite3_step(statement)
@@ -328,10 +384,10 @@ final class SQLiteConnectionCore: @unchecked Sendable {
     /// Rolls back an open transaction, ignoring errors (used on failure paths).
     func rollbackIfNeeded() {
         guard let db, sqlite3_get_autocommit(db) == 0 else { return }
-        allowTransactionControl = true
+        internalStatement = true
         budgetSuspended = true
         sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
-        allowTransactionControl = false
+        internalStatement = false
         budgetSuspended = false
     }
 
@@ -340,6 +396,7 @@ final class SQLiteConnectionCore: @unchecked Sendable {
     /// Prepares exactly one statement, from the cache if possible.
     func prepare(_ sql: String, cached: Bool) throws(SQLiteError) -> (statement: OpaquePointer, isCached: Bool) {
         let db = try handle()
+        lastDenial = nil
         if cached, let statement = cache.lookup(sql) {
             return (statement, true)
         }
@@ -555,13 +612,36 @@ private func busyCallback(_ context: UnsafeMutableRawPointer?, _ attempt: Int32)
 private func authorizerCallback(
     _ context: UnsafeMutableRawPointer?,
     _ action: Int32,
-    _: UnsafePointer<CChar>?,
-    _: UnsafePointer<CChar>?,
-    _: UnsafePointer<CChar>?,
-    _: UnsafePointer<CChar>?
+    _ first: UnsafePointer<CChar>?,
+    _ second: UnsafePointer<CChar>?,
+    _ database: UnsafePointer<CChar>?,
+    _ accessor: UnsafePointer<CChar>?
 ) -> Int32 {
-    guard let context else { return SQLITE_OK }
-    return Unmanaged<SQLiteConnectionCore>.fromOpaque(context).takeUnretainedValue().authorize(action: action)
+    guard let context else { return SQLITE_DENY }
+    let core = Unmanaged<SQLiteConnectionCore>.fromOpaque(context).takeUnretainedValue()
+    guard core.confinement != nil, !core.internalStatement else {
+        // Unconfined connections only need the action; skip the string copies.
+        return core.authorize(action: action, nil, nil, database: nil, accessor: nil)
+    }
+    return core.authorize(
+        action: action, first.map { String(cString: $0) }, second.map { String(cString: $0) },
+        database: database.map { String(cString: $0) }, accessor: accessor.map { String(cString: $0) })
+}
+
+/// Percent-encodes a path for a `file:` URI: everything but unreserved characters
+/// and `/` is encoded, so `?`, `#` and `%` in a file name can't change the URI.
+func percentEncodedPath(_ path: String) -> String {
+    var result = ""
+    for byte in path.utf8 {
+        switch byte {
+        case 0x30...0x39, 0x41...0x5A, 0x61...0x7A, 0x2D, 0x2E, 0x5F, 0x7E, 0x2F:
+            result.unicodeScalars.append(Unicode.Scalar(byte))
+        default:
+            let hex = Array("0123456789ABCDEF".utf8)
+            result += "%" + String(decoding: [hex[Int(byte >> 4)], hex[Int(byte & 0x0F)]], as: UTF8.self)
+        }
+    }
+    return result
 }
 
 /// One connection: a SQLite handle plus the dedicated thread that uses it.
@@ -569,8 +649,10 @@ final class SQLiteConnection: Sendable {
     let core: SQLiteConnectionCore
     let worker: SQLiteWorkerThread
 
-    init(role: ConnectionRole, configuration: SQLiteConfiguration) throws(SQLiteError) {
-        core = SQLiteConnectionCore(role: role, configuration: configuration)
+    init(
+        role: ConnectionRole, configuration: SQLiteConfiguration, confinement: SQLiteConfinement? = nil
+    ) throws(SQLiteError) {
+        core = SQLiteConnectionCore(role: role, configuration: configuration, confinement: confinement)
         worker = try SQLiteWorkerThread(name: role.threadName)
     }
 

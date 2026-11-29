@@ -112,8 +112,8 @@ extension SQLiteDatabase {
             do throws(SQLiteError) {
                 // VACUUM INTO attaches the target and runs its own transaction:
                 // SQLiteSwift's own SQL, so transaction control is allowed here.
-                core.allowTransactionControl = true
-                defer { core.allowTransactionControl = false }
+                core.internalStatement = true
+                defer { core.internalStatement = false }
                 let (statement, _) = try core.prepare("VACUUM INTO ?", cached: false)
                 defer { core.release(statement, isCached: false) }
                 try core.bind([.text(path)], to: statement)

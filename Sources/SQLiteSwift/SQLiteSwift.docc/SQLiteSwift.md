@@ -73,6 +73,14 @@ pinned, unmodified SQLite amalgamation.
 - ``SQLiteTransactionOutcome``
 - ``SQLiteCommitOutcome``
 
+### Read-only sources
+
+- <doc:ReadingSources>
+- ``SQLiteSource``
+- ``SQLiteSourceConfiguration``
+- ``SQLiteSourceMode``
+- ``SQLiteConfinement``
+
 ### Backups and maintenance
 
 - ``SQLiteBackupProgress``

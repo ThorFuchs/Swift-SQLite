@@ -170,6 +170,10 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
         /// NULL in a non-optional column, invalid UTF-8 text, or an integer out of range).
         /// See ``SQLiteError/column`` and ``SQLiteError/reason``.
         public static let invalidStoredValue = Code("invalidStoredValue")
+        /// A statement needs an action a confined connection doesn't permit (see
+        /// ``SQLiteConfinement``). Nothing ran. ``SQLiteError/reason`` names the
+        /// refused action.
+        public static let notAuthorized = Code("notAuthorized")
 
         // Limits and values.
 
@@ -261,7 +265,7 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
     public var underlying: SQLiteError? { wrapped.first }
 
     /// The explanation for ``Code/invalidConfiguration``, ``Code/invalidArgument``,
-    /// ``Code/misuse`` and ``Code/invalidStoredValue``.
+    /// ``Code/misuse``, ``Code/invalidStoredValue`` and ``Code/notAuthorized``.
     public var reason: String? {
         switch payload {
         case .reason(let r), .column(_, let r): return r
@@ -353,6 +357,7 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
             switch code {
             case .invalidConfiguration: return "invalid configuration: \(reason)"
             case .invalidArgument: return "invalid argument: \(reason)"
+            case .notAuthorized: return "not authorized: \(reason)"
             default: return "\(code): \(reason)"
             }
         case .limit(let limit):
@@ -462,6 +467,10 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
     }
     public static func misuse(_ reason: String) -> SQLiteError {
         SQLiteError(.misuse, .reason(reason))
+    }
+    /// A statement refused by a connection's ``SQLiteConfinement``.
+    public static func notAuthorized(_ reason: String) -> SQLiteError {
+        SQLiteError(.notAuthorized, .reason(reason))
     }
     /// A read-only error that SQLiteSwift raises itself (with `SQLITE_READONLY`).
     static func readOnly(_ message: String) -> SQLiteError {

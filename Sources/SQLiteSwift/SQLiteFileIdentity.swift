@@ -126,7 +126,7 @@ extension SQLiteConnectionCore {
         }
     }
 
-    private func checkStructure(
+    func checkStructure(
         _ identity: SQLiteFileIdentity,
         mismatch: (String, String, String) -> SQLiteError
     ) throws(SQLiteError) {
