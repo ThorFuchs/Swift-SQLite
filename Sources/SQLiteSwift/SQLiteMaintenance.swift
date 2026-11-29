@@ -54,6 +54,11 @@ extension SQLiteDatabase {
     /// The destination must not exist; nothing is ever overwritten. If the backup
     /// fails or is stopped, the partial file is removed.
     ///
+    /// It returns only after the copy and its directory entry reached stable storage
+    /// (`fsync`, and `F_FULLFSYNC` on Apple platforms with
+    /// ``SQLiteConfiguration/appleFullFSync``). The copy keeps the source's journal
+    /// mode; for a self-contained rollback-mode file use ``vacuum(into:limits:)``.
+    ///
     /// - Parameters:
     ///   - path: The new file.
     ///   - pagesPerStep: Pages copied per step, 1 or more.
@@ -78,6 +83,7 @@ extension SQLiteDatabase {
                                                 compact: false, progress: progress)
                 try core.execFinishing("COMMIT")
                 try Self.requireCreated(path)
+                try syncToStableStorage(path, fullFSync: core.configuration.appleFullFSync)
                 return result
             } catch {
                 core.rollbackIfNeeded()
@@ -90,9 +96,16 @@ extension SQLiteDatabase {
 
     /// Writes a compacted copy of the database to a new file with `VACUUM INTO`.
     ///
-    /// The copy is a consistent snapshot, without free pages. It runs on a reader
-    /// connection, so writes continue meanwhile. The destination must not exist; a
-    /// stopped or failed copy is removed.
+    /// The copy is a consistent snapshot, without free pages, in rollback mode (file
+    /// header bytes 18 and 19 are 1): a self-contained file that an
+    /// ``SQLiteSourceMode/immutable`` ``SQLiteSource`` can open. It runs on its own
+    /// connection, so reads and writes continue meanwhile. The destination must not
+    /// exist; a stopped or failed copy is removed.
+    ///
+    /// SQLite doesn't sync the file `VACUUM INTO` writes. This method does: it
+    /// returns only after the copy and its directory entry reached stable storage
+    /// (`fsync`, and `F_FULLFSYNC` on Apple platforms with
+    /// ``SQLiteConfiguration/appleFullFSync``).
     ///
     /// - Parameters:
     ///   - path: The new file.
@@ -120,6 +133,8 @@ extension SQLiteDatabase {
                 let rc = sqlite3_step(statement)
                 guard rc == SQLITE_DONE else { throw core.error(rc) }
                 try core.checkStop()
+                try Self.requireCreated(path)
+                try syncToStableStorage(path, fullFSync: core.configuration.appleFullFSync)
             } catch {
                 Self.removeDatabaseFiles(path)
                 throw error
@@ -132,6 +147,8 @@ extension SQLiteDatabase {
             try await onWriter(limits, &measure) { (core) throws(SQLiteError) in
                 do throws(SQLiteError) {
                     _ = try Self.copyPages(from: core, to: path, pagesPerStep: 1024, compact: true, progress: nil)
+                    try Self.requireCreated(path)
+                    try syncToStableStorage(path, fullFSync: core.configuration.appleFullFSync)
                 } catch {
                     Self.removeDatabaseFiles(path)
                     throw error
@@ -265,7 +282,7 @@ extension SQLiteDatabase {
     }
 
     /// A defense against silent no-ops: the operation must have produced the file.
-    private static func requireCreated(_ path: String) throws(SQLiteError) {
+    static func requireCreated(_ path: String) throws(SQLiteError) {
         guard access(path, F_OK) == 0 else {
             throw .sqlite(code: .ioError, message: "the copy was not written to \(path)")
         }
@@ -328,7 +345,10 @@ extension SQLiteConnectionCore {
     func integrityRows(_ sql: String) throws(SQLiteError) -> [String] {
         let db = try handle()
         var statement: OpaquePointer?
+        // SQLiteSwift's own pragma: permitted on confined connections too.
+        internalStatement = true
         let rc = sqlite3_prepare_v2(db, sql, -1, &statement, nil)
+        internalStatement = false
         guard rc == SQLITE_OK, let statement else { throw error(rc) }
         defer { sqlite3_finalize(statement) }
         var rows: [String] = []
@@ -342,4 +362,34 @@ extension SQLiteConnectionCore {
             try checkStop()
         }
     }
+}
+
+/// Flushes a newly written file and its directory entry to stable storage.
+///
+/// `fsync` on the file, preceded on Apple platforms by `F_FULLFSYNC` (which also
+/// flushes the drive's cache) when `fullFSync` is set; where a file system doesn't
+/// support `F_FULLFSYNC`, `fsync` alone is used, as SQLite does. Then `fsync` on the
+/// directory, so the new name survives a power loss too. Runs on a connection's
+/// worker thread.
+func syncToStableStorage(_ path: String, fullFSync: Bool) throws(SQLiteError) {
+    func failure(_ what: String) -> SQLiteError {
+        .sqlite(code: .ioError, message: "\(what) failed (errno \(errno)): \(path)")
+    }
+    let file = open(path, O_RDONLY | O_CLOEXEC)
+    guard file >= 0 else { throw failure("opening the copy to sync it") }
+    defer { close(file) }
+    var synced = false
+    #if canImport(Darwin)
+    if fullFSync, fcntl(file, F_FULLFSYNC) == 0 { synced = true }
+    #endif
+    if !synced {
+        guard fsync(file) == 0 else { throw failure("fsync of the copy") }
+    }
+    let slash = path.utf8.lastIndex(of: UInt8(ascii: "/"))
+    let directoryPath = slash.map { $0 == path.utf8.startIndex ? "/" : String(path[..<$0]) } ?? "."
+    let directory = open(directoryPath, O_RDONLY | O_CLOEXEC)
+    guard directory >= 0 else { throw failure("opening the copy's directory to sync it") }
+    defer { close(directory) }
+    // Some file systems don't sync directories (EINVAL); SQLite tolerates that too.
+    guard fsync(directory) == 0 || errno == EINVAL else { throw failure("fsync of the copy's directory") }
 }

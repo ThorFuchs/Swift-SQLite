@@ -255,6 +255,42 @@ public final class SQLiteSource: Sendable {
         }
     }
 
+    /// Runs `PRAGMA integrity_check` on the source, for example to check a sealed
+    /// artifact without opening it read-write. It reads the whole file; the read's
+    /// limits apply.
+    ///
+    /// - Parameters:
+    ///   - maxProblems: Stop after this many problems.
+    ///   - limits: Bounds for this call, as for ``read(limits:_:)``.
+    public func integrityCheck(
+        maxProblems: Int = 100, limits: SQLiteOperationLimits? = nil
+    ) async throws(SQLiteError) -> SQLiteIntegrityReport {
+        try await check("integrity_check", maxProblems: maxProblems, limits: limits)
+    }
+
+    /// Runs `PRAGMA quick_check` on the source: like
+    /// ``integrityCheck(maxProblems:limits:)`` without matching indexes to their
+    /// tables, so it is much faster.
+    ///
+    /// - Parameters:
+    ///   - maxProblems: Stop after this many problems.
+    ///   - limits: Bounds for this call, as for ``read(limits:_:)``.
+    public func quickCheck(
+        maxProblems: Int = 100, limits: SQLiteOperationLimits? = nil
+    ) async throws(SQLiteError) -> SQLiteIntegrityReport {
+        try await check("quick_check", maxProblems: maxProblems, limits: limits)
+    }
+
+    private func check(
+        _ pragma: String, maxProblems: Int, limits: SQLiteOperationLimits?
+    ) async throws(SQLiteError) -> SQLiteIntegrityReport {
+        guard maxProblems >= 1 else { throw .invalidArgument("maxProblems must be at least 1") }
+        return try await read(limits: limits) { (tx) throws(SQLiteError) -> SQLiteIntegrityReport in
+            let rows = try tx.core.integrityRows("PRAGMA \(pragma)(\(maxProblems))")
+            return SQLiteIntegrityReport(problems: rows == ["ok"] ? [] : rows)
+        }
+    }
+
     /// The settings in force on the source's connection, read back from SQLite.
     public func effectiveSettings() async throws(SQLiteError) -> SQLiteEffectiveSettings {
         let slot = try await pool.acquire()

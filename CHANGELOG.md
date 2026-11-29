@@ -26,6 +26,17 @@
   default, or `.delete`, which requires `readerCount == 0`). An existing WAL file is
   switched to rollback mode. Its `vacuum(into:)` copy opens as an immutable
   `SQLiteSource`.
+- `SQLiteSource.integrityCheck(maxProblems:limits:)` and `quickCheck(maxProblems:limits:)`:
+  check a sealed file without opening it read-write; the caller's SQL still can't
+  run pragmas.
+
+### Changed (durability)
+
+- `vacuum(into:)` and `backup(to:)` now return only after the copy and its directory
+  entry reached stable storage (`fsync`, and `F_FULLFSYNC` on Apple platforms with
+  `appleFullFSync`). SQLite itself doesn't sync the file `VACUUM INTO` writes. A
+  failed sync throws `ioError` and removes the copy. `vacuum(into:)` documents that
+  its copy is in rollback mode, so it opens as an immutable `SQLiteSource`.
 
 ### Changed
 
