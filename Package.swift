@@ -63,10 +63,19 @@ let package = Package(
                 .linkedLibrary("m", .when(platforms: [.linux])),
             ]
         ),
+        // Wrappers for SQLite's variadic C functions (sqlite3_db_config); original
+        // to this package, built on every platform against the engine in use.
+        .target(
+            name: "CSQLiteSwiftSupport",
+            linkerSettings: [
+                .linkedLibrary("sqlite3", .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS]))
+            ]
+        ),
         .target(
             name: "SQLiteSwift",
             dependencies: [
-                .target(name: "CSQLiteSwift", condition: .when(platforms: [.linux]))
+                .target(name: "CSQLiteSwift", condition: .when(platforms: [.linux])),
+                "CSQLiteSwiftSupport",
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),

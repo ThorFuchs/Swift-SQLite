@@ -430,7 +430,9 @@ extension SQLiteConnectionCore {
         var compileOptions: [String] = []
         let db = try handle()
         var statement: OpaquePointer?
+        internalStatement = true
         let rc = sqlite3_prepare_v2(db, "PRAGMA compile_options", -1, &statement, nil)
+        internalStatement = false
         guard rc == SQLITE_OK, let statement else { throw error(rc) }
         defer { sqlite3_finalize(statement) }
         while sqlite3_step(statement) == SQLITE_ROW {

@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Added
+
+- `SQLiteSource`: a database opened read-only on its own, with no writer, no
+  migrations, no file creation and no journal-mode change. Several queries in one
+  `read` see the same snapshot. Two explicit modes: `.immutable` (a rollback-mode
+  file that doesn't change: no locks, no sidecar files; a WAL file is refused) and
+  `.live` (a database another connection may still write). Reads need a finite
+  timeout and instruction budget; an optional `SQLiteFileIdentity` is checked, never
+  written. Requested by Content Collections for confined acquisition.
+- `SQLiteConfinement`: a default-deny policy. The connection is opened with
+  `READONLY | NOFOLLOW | PRIVATECACHE` and configured with `DEFENSIVE`,
+  `trusted_schema=OFF`, `query_only=ON`, `temp_store=MEMORY`, `mmap_size=0`, no
+  attached databases and finite `sqlite3_limit` values, each read back. An
+  authorizer permits only `SELECT`, reads of the declared tables and calls of the
+  declared functions (a JSON-capable default set), also when SQLite prepares a
+  statement again after a schema change.
+- Error code `notAuthorized`, naming the refused action in `reason`.
+
 ### Changed
 
 - Developer kit 0.6.0: pinned to library 1.4.0; a canonical JSON recipe
