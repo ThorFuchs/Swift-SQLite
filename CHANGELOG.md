@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Developer kit 0.6.0: pinned to library 1.4.0; a canonical JSON recipe
+  (`.canonicalJSON`, the consumer enables the `SwiftJSON` trait), the codec in the
+  skill's JSON section and version table, and a canonical-hash evaluation case.
+
 ## 1.4.0 — 2026-11-29
 
 Canonical JSON. Everything is additive: `Scripts/check-api.sh` against 1.3.0

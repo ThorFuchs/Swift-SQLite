@@ -6,7 +6,7 @@ description: "Integrate ThorFuchs/Swift-SQLite (module SQLiteSwift) into Swift c
 # Swift-SQLite consumer integration
 
 Help the developer implement and test their requested consumer behavior.
-This is kit 0.5.0, with recipes for released library **1.3.0**.
+This is kit 0.6.0, with recipes for released library **1.4.0**.
 The kit version is independent of the library version.
 It adds instructions and examples, without changing the library.
 
@@ -23,7 +23,7 @@ and products actually imported by the affected target.
 Match `https://github.com/ThorFuchs/Swift-SQLite.git`. Its module is `SQLiteSwift`.
 `import SQLite` is a different package (stephencelis/SQLite.swift); GRDB, Core Data,
 SwiftData and `SQLite3` are other tools. Do not mix their APIs into this one.
-If the dependency is absent, add it with `from: "1.3.0"` for a new integration,
+If the dependency is absent, add it with `from: "1.4.0"` for a new integration,
 unless the user chose otherwise.
 Preserve an existing requirement unless its change is part of the request.
 
@@ -92,7 +92,9 @@ limit behavior.
   `.contains("body", path: "$.tags", "swift")`) wherever a `SQLitePredicate` is
   accepted. Paths allow only `$`, `.name` and `[index]`; never build a path from input.
 - For record columns use `SQLiteSwiftJSON` (`.jsonText`, `.json(T.self)`) with the
-  `SwiftJSON` trait. Keep canonical bytes as a BLOB when hashes or signatures need them.
+  `SwiftJSON` trait. When hashes, signatures or deduplication need stable bytes, use
+  `.canonicalJSON` (1.4.0+, RFC 8785, a BLOB): it refuses numbers it can't spell
+  exactly and stored bytes that aren't canonical; don't hash JSON text yourself.
 
 ## Operating on a server
 

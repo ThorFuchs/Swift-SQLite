@@ -15,7 +15,8 @@ trap 'rm -rf "$WORK"' EXIT
 cp -R "$SOURCE/." "$WORK/"
 if [ "${1:-}" != "--tag" ]; then
   # Same products, resolved from this checkout instead of the published tag.
-  sed -i.bak "s#.package(url: \"https://github.com/ThorFuchs/Swift-SQLite.git\", exact: \"[0-9.]*\")#.package(name: \"Swift-SQLite\", path: \"$ROOT\")#" "$WORK/Package.swift"
+  # Only the location changes; traits after the version are kept.
+  sed -i.bak "s#url: \"https://github.com/ThorFuchs/Swift-SQLite.git\", exact: \"[0-9.]*\"#name: \"Swift-SQLite\", path: \"$ROOT\"#" "$WORK/Package.swift"
   rm -f "$WORK/Package.swift.bak"
   grep -q "path: \"$ROOT\"" "$WORK/Package.swift" || { echo "error: could not point the consumer at $ROOT"; exit 1; }
 fi
