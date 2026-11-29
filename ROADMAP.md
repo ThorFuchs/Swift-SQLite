@@ -6,7 +6,8 @@ server bridges as traits, fault injection, migration checksums), **1.2.0** (the
 model layer on the server: async live results, a resumable change stream, records
 from custom SQL, `Observations`), **1.3.0** (JSON: tested SQL functions, Swift-JSON
 codecs, typed JSON predicates) and **1.4.0** (the RFC 8785 canonical JSON codec) are
-released. Next: the opt-in profiles, by consumer demand.
+released. Next: **1.5.0**, confined read-only acquisition (`SQLiteSource`,
+`SQLiteConfinement`) and a rollback-store profile, as requested by Content Collections.
 Original proposal: 12 November 2026. It extends the 0.1.0 scope (ADR-0004 phase C
 requirements from MCP-Server) with what we learned from the Content Collections
 compatibility brief of 12 November 2026. Versions are targets, not commitments.
@@ -72,7 +73,8 @@ force a break lands first.
 | 1.2.0 | The model layer on the server: an async live query without the main actor, a resumable change stream, `Observations` support, records from custom SQL (the Swift-JSON codec is deferred) | released (tag `1.2.0`) |
 | 1.3.0 | JSON: SQLite's JSON functions tested on every platform, Swift-JSON codecs for records (trait `SwiftJSON`), typed JSON predicates with index-friendly paths | released (tag `1.3.0`) |
 | 1.4.0 | Canonical JSON: `.canonicalJSON` stores RFC 8785 bytes as a BLOB for hashes and signatures (trait `SwiftJSON`, on Swift-JSON 1.10.0) | released (tag `1.4.0`) |
-| Later | Opt-in profiles (rollback store, read-only source and image, confinement, lock file), scheduled when a consumer needs them | by demand |
+| 1.5.0 | Confined read-only acquisition for Content Collections: `SQLiteSource` (live WAL and immutable modes, one snapshot for several queries, finite defaults), `SQLiteConfinement` (default-deny), the rollback-store profile, and only the sealing primitive that turns out to be missing | planned; Content's Blog fixture is the acceptance witness |
+| Later | Image profile and lock file, scheduled when a consumer needs them | by demand |
 | Later | One isolated engine everywhere, gated by a probe; the modern-Swift watch list | probe first |
 
 ## Phases
@@ -203,48 +205,144 @@ Adopt when stable and useful, not before:
 - A macro companion package for record descriptors, once the hand-written API has
   proven itself in use.
 
-### By demand (was 0.3.0, then 1.1.0, then 1.3.0+): profiles for durable single-writer stores and safe reading
+### 1.5.0: confined read-only acquisition (requested by Content Collections)
 
-Scheduled when a consumer (first Content-Collections) needs them.
+Requested on 29 November 2026 by Content Collections, as the consumer requirements for
+1.5.0. Content Collections stays an immutable, schema-validated preparation engine.
+SQLite acquisition and artifact persistence are optional integrations there, not
+core dependencies, and SQLite stays off the Content Collections 1.0 critical path.
+So 1.5.0 must not block Content's 1.0. Everything here is additive and opt-in, and
+the core keeps zero dependencies.
 
-1. **Rollback store profile.** `SQLiteConfiguration.rollbackStore(path:)`:
-   - single connection, `journal_mode=DELETE`, `synchronous=EXTRA`,
-     `locking_mode=NORMAL`, `foreign_keys=ON`, `trusted_schema=OFF`,
-     `read_uncommitted=OFF`, `mmap_size=0`;
-   - `fullfsync` requested and read back on Apple platforms;
-   - finite busy handling;
-   - every setting verified (0.2.0 item 2), with no fallback to WAL.
+What already exists and gets reused:
 
-   Migrations are optional, so consumers with a fixed `user_version` can manage their
-   schema themselves.
-2. **Read-only source profile.** `SQLiteSource.open(path:)`:
-   - a fresh `READONLY | NOFOLLOW | PRIVATECACHE` connection, no URI, no create;
-   - no writer, no journal-mode change, no checkpoint;
-   - one read transaction held until the last statement finishes and is finalized;
-   - fails if the WAL sidecars it would need cannot be used.
-3. **Image profile.** `SQLiteImage.open(bytes:)`:
+- connection threads, read transactions with one snapshot, `queryRaw` and
+  `SQLiteRawValue`, deadlines, cancellation, instruction budgets and row and byte
+  limits;
+- read-only reader connections (`SQLITE_OPEN_READONLY`) and a connection authorizer
+  (today it only reserves transaction control);
+- `query_only`, `trusted_schema=OFF`, `synchronous=EXTRA`, `fullfsync`,
+  `effectiveSettings()` with readback;
+- `backup(to:)`, `vacuum(into:)`, `integrityCheck()` and `SQLiteFileIdentity`.
+
+What is missing is a way to open a database **without** a writer, migrations or a
+journal-mode change, plus a default-deny policy for what SQL may do.
+
+1. **`SQLiteSource`: an independently opened read-only source.**
+   - Opened with `READONLY | NOFOLLOW | PRIVATECACHE`. There is no writer, no
+     migration, no file creation, no journal-mode conversion, no checkpoint and no
+     other implicit mutation.
+   - `source.read { tx throws(SQLiteError) in … }` runs several queries in **one**
+     read transaction, so related collections (for example authors and tags) come
+     from the same snapshot. It reuses the existing connection thread, transaction,
+     raw-value, deadline, cancellation and resource-accounting code; no second
+     engine path.
+   - **Finite defaults are required.** A source always has a deadline, an
+     instruction budget and row and byte limits, and none of them can be "unlimited".
+     A consumer may tighten them or set other finite values.
+   - **Two modes, stated explicitly:**
+     - `.live`: read-only access to a WAL database that another process may still
+       write. It needs the WAL sidecars and fails with a typed error if it can't use
+       them, instead of quietly falling back.
+     - `.immutable`: a standalone file that nobody changes while it is open. It must
+       be in rollback mode (header bytes 18/19); there is no locking and no sidecar.
+       The mode is set by the API, never by a URI the caller passes.
+   - The API is a sketch until review. It reuses `SQLiteTransaction` reads if a
+     confined transaction can be expressed without a new type; otherwise a narrow
+     read-only transaction type. The 1.x compatibility contract applies either way.
+2. **`SQLiteConfinement`: a reusable default-deny policy.**
+   - It combines the read-only open, `SQLITE_DBCONFIG_DEFENSIVE`,
+     `trusted_schema=OFF`, `query_only=ON`, `temp_store=MEMORY`, a finite
+     `sqlite3_limit` table, `SQLITE_PREPARE_NO_VTAB` and an explicit authorizer.
+     Every setting is read back, and a mismatch fails closed.
+   - The authorizer permits only the declared query authority: reading the
+     declared tables (or all tables of `main`, if declared so) and an allowlist of
+     functions. It refuses writes, `ATTACH`/`DETACH`, schema changes, `PRAGMA`,
+     extension loading and functions or objects that weren't declared, with a
+     typed error naming the refused action.
+   - It applies to preparation **and** re-preparation, since the authorizer stays on
+     the connection for its lifetime. A test changes the schema from another
+     connection and checks that the re-prepared statement is still refused.
+   - It is used by `SQLiteSource` first, and is designed so the image profile and,
+     optionally, the default profile's readers can use it later.
+   - **Documentation, truthful:** which files a live or immutable open may touch
+     (sidecars, temp files), where temporary storage goes, and what confinement
+     does and does not protect against. It is no sandbox for a hostile process
+     with file access.
+3. **Rollback-store profile for artifact production.** For a private single-writer
+   staging database: `SQLiteConfiguration.rollbackStore(path:)` with
+   `journal_mode=DELETE`, `synchronous=EXTRA`, Apple `fullfsync` where supported,
+   one connection and finite busy handling. Every effective setting is verified by
+   readback, with no fallback to WAL.
+4. **Sealing a portable artifact: investigate, then add only what is missing.**
+   Check whether `backup(to:)`, `vacuum(into:)`, `integrityCheck()` and
+   `SQLiteFileIdentity` are enough to seal a self-contained, non-WAL database that
+   `SQLiteSource` can open in `.immutable` mode. Questions to settle with tests:
+   - Which journal mode does the copy's header record?
+   - Is the copy durable, including its directory entry, before it is reported done?
+   - Can the result be checked without opening it read-write?
+
+   Only a missing reusable primitive is added; there is no publish workflow.
+   Content schema, generation metadata and publication policy stay in Content
+   Collections.
+
+**Exact values stay as they are.** `SQLiteRawValue` semantics don't change. Content
+Collections owns:
+
+- the conversion to exact Swift-JSON values;
+- refusing duplicate columns;
+- its BLOB and REAL policies;
+- deterministic result ordering;
+- generation identity.
+
+There is no model-layer or ORM dependency.
+
+**Acceptance:**
+
+- Positive and negative tests for every setting, mode and refusal:
+  - writes, `ATTACH`, schema change, `PRAGMA`, extension loading;
+  - an undeclared table or function;
+  - an authorizer denial after re-prepare;
+  - a missing WAL sidecar in `.live`;
+  - a WAL header in `.immutable`;
+  - deadline, budget and limit stops.
+- A rollback-mode commit-fault and reopen probe.
+- ThreadSanitizer.
+- A developer-kit recipe once released.
+- **First consumer witness**, run by Content Collections against a 1.5.0 candidate
+  before the tag, the way MCP-Server-Core validated 0.9.0:
+  - its existing Blog fixture acquires authors and tags from SQLite in one confined
+    read scope;
+  - the fixture's validation, reference binding and transformation stay unchanged;
+  - it produces the same prepared records and the exact 781-byte HTML;
+  - the database is closed and its temporary source files are removed before
+    rendering.
+
+### By demand (was 0.3.0, then 1.1.0, then 1.3.0+): image and locks
+
+Scheduled when a consumer needs them; the 1.5.0 items above came out of this list.
+
+1. **Image profile.** `SQLiteImage.open(bytes:)`, when the packaged-content consumer
+   requires it. It offers the same confined read interface as `SQLiteSource`. To
+   qualify:
+   - bounded admission (a maximum size before anything is copied);
    - `sqlite3_deserialize` with `SQLITE_DESERIALIZE_READONLY` on a fresh private
      connection;
-   - header bytes 18/19 must be rollback mode;
-   - the buffer is owned by the image until `close()` and returned on every error
-     path.
-4. **Confinement.** `SQLiteConfinement`:
-   - a deny-by-default authorizer installed for the connection's lifetime (it
-     survives automatic reprepare);
-   - `SQLITE_PREPARE_NO_VTAB`, `SQLITE_DBCONFIG_DEFENSIVE`, `query_only`,
-     `trusted_schema=OFF`, `temp_store=MEMORY`;
-   - a finite `sqlite3_limit` table, exact tail checks and length-aware bindings.
-
-   Usable with the source and image profiles and, optionally, with the default
-   profile's readers.
-5. **Locks and VFS.** `SQLiteLockFile`: `flock`-based, shared and exclusive,
+   - strict buffer ownership: the image owns the buffer until `close()` and releases
+     it on every error path;
+   - a capability check where the platform SQLite lacks deserialize;
+   - self-contained non-WAL semantics: header bytes 18/19 must be rollback mode.
+2. **Locks and VFS.** `SQLiteLockFile`: `flock`-based, shared and exclusive,
    non-blocking with a deadline, on a separate file. Plus `Documentation/VFS.md`
-   covering the unix VFS, POSIX advisory locks, local filesystems only, `fsync` vs
-   `F_FULLFSYNC`, and why companion locks must never use the database file.
+   covering:
+   - the unix VFS and POSIX advisory locks;
+   - local filesystems only;
+   - `fsync` vs `F_FULLFSYNC`;
+   - why companion locks must never use the database file.
 
-Acceptance: positive and negative tests for every setting and every failure path,
-buffer lifetime, authorizer denial after reprepare, and a commit-fault/reopen probe in
-rollback mode.
+Deferred unless demanded, as Content Collections confirmed: multi-process
+publication locks, custom VFS implementations, mutable snapshot stores, incremental
+persistence and generalized database provider frameworks.
 
 ### Later (was 0.4.0, then 1.2.0): one isolated engine everywhere (gated by a probe)
 
