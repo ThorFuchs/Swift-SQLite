@@ -104,6 +104,7 @@ pinned, unmodified SQLite amalgamation.
 
 - ``SQLiteEffectiveSettings``
 - ``SQLiteSynchronous``
+- ``SQLiteJournalMode``
 - ``SQLiteFileProtection``
 
 ### Errors

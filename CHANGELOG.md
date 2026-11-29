@@ -19,6 +19,13 @@
   declared functions (a JSON-capable default set), also when SQLite prepares a
   statement again after a schema change.
 - Error code `notAuthorized`, naming the refused action in `reason`.
+- Rollback-store profile: `SQLiteConfiguration.rollbackStore(path:)` (one
+  connection, `journal_mode=DELETE`, `synchronous=EXTRA`, `F_FULLFSYNC` on Apple
+  platforms, each read back, never a fallback to WAL), for a private single-writer
+  staging database. `SQLiteConfiguration.journalMode` (`SQLiteJournalMode.wal`, the
+  default, or `.delete`, which requires `readerCount == 0`). An existing WAL file is
+  switched to rollback mode. Its `vacuum(into:)` copy opens as an immutable
+  `SQLiteSource`.
 
 ### Changed
 

@@ -384,8 +384,9 @@ extension SQLiteConnectionCore {
             throw .readOnly("the database file is not writable: \(path)")
         }
         if case .file = configuration.storage {
-            try execInternal("PRAGMA journal_mode = WAL")
-            try verifyPragma("journal_mode", expected: .text("wal"))
+            let mode = configuration.journalMode.pragmaValue
+            try execInternal("PRAGMA journal_mode = \(mode.uppercased())")
+            try verifyPragma("journal_mode", expected: .text(mode))
         }
         try execInternal("PRAGMA synchronous = \(configuration.synchronous.pragmaValue)")
         try execInternal("PRAGMA foreign_keys = \(configuration.foreignKeys ? "ON" : "OFF")")
@@ -459,7 +460,8 @@ extension SQLiteConnectionCore {
 
 /// The settings actually in force on the writer connection, read back from SQLite.
 public struct SQLiteEffectiveSettings: Sendable, Hashable {
-    /// `PRAGMA journal_mode`, lowercased (`wal`, or `memory` for in-memory databases).
+    /// `PRAGMA journal_mode`, lowercased (`wal` or `delete`, or `memory` for in-memory
+    /// databases).
     public var journalMode: String
     /// `PRAGMA synchronous`: 1 = NORMAL, 2 = FULL, 3 = EXTRA.
     public var synchronous: Int
