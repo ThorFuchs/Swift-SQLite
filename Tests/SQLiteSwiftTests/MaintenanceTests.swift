@@ -5,7 +5,7 @@ import Foundation
 import SQLiteSwiftTesting
 import Testing
 
-@Suite("Backups, integrity checks and maintenance")
+@Suite("Backups, integrity checks and maintenance", .tags(.durability), .timeLimit(.minutes(2)))
 struct MaintenanceTests {
     private func seed(_ database: SQLiteDatabase, rows: Int, payload: Int = 512) async throws {
         try await database.write { (tx) throws(SQLiteError) in

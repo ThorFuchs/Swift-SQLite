@@ -4,6 +4,21 @@ import SQLiteSwift
 import SQLiteSwiftTesting
 import Testing
 
+extension Tag {
+    /// Several tasks or connections at once: pools, waiters, cancellation.
+    @Tag static var concurrency: Self
+    /// What is committed and synced, and what an unknown commit outcome means.
+    @Tag static var durability: Self
+    /// Deadlines, instruction budgets, row and byte limits.
+    @Tag static var limits: Self
+    /// Read-only sources, confinement and sealed files.
+    @Tag static var source: Self
+    /// The conformance kit, run against several configurations.
+    @Tag static var conformance: Self
+    /// Examples from the documentation, run as written.
+    @Tag static var documentation: Self
+}
+
 /// Runs `operation` and returns the SQLiteError it threw, or `nil`.
 func caught<T>(_ operation: () async throws -> T) async -> SQLiteError? {
     do {
@@ -52,6 +67,17 @@ func withDatabase<T>(
         await database.close()
         throw error
     }
+}
+
+/// Waits until `condition` holds, or `timeout` passes: a barrier on observable state
+/// in place of a fixed sleep. Returns whether the condition held.
+func eventually(timeout: Duration = .seconds(10), _ condition: () -> Bool) async -> Bool {
+    let deadline = ContinuousClock.now + timeout
+    while !condition() {
+        guard ContinuousClock.now < deadline else { return false }
+        try? await Task.sleep(for: .milliseconds(1))
+    }
+    return true
 }
 
 /// The code of an error, or `nil`.

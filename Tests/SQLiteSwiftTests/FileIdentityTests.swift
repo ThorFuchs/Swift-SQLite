@@ -4,7 +4,7 @@ import SQLiteSwift
 import SQLiteSwiftTesting
 import Testing
 
-@Suite("File identity and effective settings")
+@Suite("File identity and effective settings", .timeLimit(.minutes(2)))
 struct FileIdentityTests {
     private let identity = SQLiteFileIdentity(applicationID: 0x5351_4C54, pageSize: 8192, autoVacuum: .incremental)
 

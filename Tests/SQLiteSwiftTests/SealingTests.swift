@@ -5,7 +5,7 @@ import Foundation
 import SQLiteSwiftTesting
 import Testing
 
-@Suite("Sealing a portable artifact")
+@Suite("Sealing a portable artifact", .tags(.source, .durability), .timeLimit(.minutes(2)))
 struct SealingTests {
     @Test("Staging store, vacuum(into:), then a confined integrity check on the immutable copy")
     func sealAndVerify() async throws {

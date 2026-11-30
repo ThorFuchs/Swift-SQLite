@@ -5,7 +5,7 @@ import SQLiteSwiftTesting
 import Testing
 
 /// Runs the generic conformance kit against several configurations.
-@Suite("Conformance kit")
+@Suite("Conformance kit", .tags(.conformance), .timeLimit(.minutes(2)))
 struct ConformanceTests {
     static let checks = SQLiteConformanceKit.Check.allCases
 
@@ -87,5 +87,20 @@ struct ConformanceTests {
         #expect(results.count == 13)
         #expect(SQLiteConformanceKit.Check.fileIdentity.name == "fileIdentity")
         for result in results { expectPassed(result) }
+    }
+
+    @Test("A setup that breaks the kit's probe table is reported as failed, with a reason")
+    func brokenSetupFails() async {
+        // A consumer table with the probe's name that refuses every row.
+        let hostile = sampleMigrations + [SQLiteMigration(version: 4, name: "hostile", sql: """
+            CREATE TABLE sqliteswift_probe (id INTEGER PRIMARY KEY, version INTEGER NOT NULL DEFAULT 1,
+                                            payload BLOB, CHECK (0));
+            """)]
+        let result = await SQLiteConformanceKit(migrations: hostile).run(.compareAndSetConflict)
+        guard case .failed(let reason) = result.outcome else {
+            Issue.record("expected a failure, got \(result.outcome)")
+            return
+        }
+        #expect(!reason.isEmpty)
     }
 }

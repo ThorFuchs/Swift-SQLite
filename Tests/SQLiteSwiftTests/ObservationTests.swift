@@ -35,7 +35,7 @@ final class RecordingObserver: SQLiteObserver {
     }
 }
 
-@Suite("Observation hooks and fault injection")
+@Suite("Observation hooks and fault injection", .tags(.concurrency), .timeLimit(.minutes(2)))
 struct ObservationTests {
     @Test("Every operation is reported once, with its kind and outcome")
     func reportsOperations() async throws {
@@ -98,8 +98,9 @@ struct ObservationTests {
             let waiting = Task {
                 try await database.write { (tx) throws(SQLiteError) in try tx.execute("INSERT INTO items (name) VALUES ('second')") }
             }
-            // Let the second write queue behind the first, then release the first.
-            for _ in 0..<200 { await Task.yield() }
+            // Once the second write is queued, hold the first a known time: that is the
+            // wait the report must show.
+            #expect(await eventually { database.writerPool.waiting == 1 })
             try await Task.sleep(for: .milliseconds(30))
             latch.open()
             try await holding.value

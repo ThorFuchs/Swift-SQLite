@@ -4,7 +4,7 @@
 import SQLiteSwiftTesting
 import Testing
 
-@Suite("Commit outcomes and resolution")
+@Suite("Commit outcomes and resolution", .tags(.durability), .timeLimit(.minutes(2)))
 struct CommitOutcomeTests {
     private func hasItem(_ name: String) -> @Sendable (SQLiteTransaction) throws(SQLiteError) -> Bool {
         { (tx) throws(SQLiteError) in

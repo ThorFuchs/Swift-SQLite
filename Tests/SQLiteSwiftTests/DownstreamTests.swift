@@ -12,7 +12,7 @@ import Musl
 #endif
 
 /// Requirements from the MCP-Server downstream review (ADR-0004 phase C).
-@Suite("Commit outcomes, durability settings, guarded CAS and pagination")
+@Suite("Commit outcomes, durability settings, guarded CAS and pagination", .tags(.concurrency, .durability), .timeLimit(.minutes(2)))
 struct DownstreamTests {
     // MARK: Commit outcomes
 
@@ -291,9 +291,9 @@ struct DownstreamTests {
         let waiting = Task {
             try await database.write { (tx) throws(SQLiteError) in try tx.execute("INSERT INTO items (name) VALUES ('waited')") }
         }
-        try await Task.sleep(for: .milliseconds(50))
+        #expect(await eventually { database.writerPool.waiting == 1 })
         let closing = Task { await database.close() }
-        try await Task.sleep(for: .milliseconds(50))
+        #expect(await eventually { database.writerPool.isClosed })
         latch.open()
         await closing.value
         // After close returns, nothing runs any more and every thread is joined.

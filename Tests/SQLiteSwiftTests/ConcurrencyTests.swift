@@ -21,7 +21,7 @@ private final class Gauge: Sendable {
     var peak: Int { state.withLock { $0.peak } }
 }
 
-@Suite("Concurrency, isolation and cancellation")
+@Suite("Concurrency, isolation and cancellation", .tags(.concurrency), .timeLimit(.minutes(2)))
 struct ConcurrencyTests {
     @Test("A read transaction keeps one WAL snapshot while a write commits")
     func snapshotIsolation() async throws {
@@ -102,7 +102,7 @@ struct ConcurrencyTests {
             let waiting = Task {
                 try await database.write { (tx) throws(SQLiteError) in try tx.execute("INSERT INTO items (name) VALUES ('never')") }
             }
-            try await Task.sleep(for: .milliseconds(50))
+            #expect(await eventually { database.writerPool.waiting == 1 })
             let start = ContinuousClock.now
             waiting.cancel()
             let result = await waiting.result
@@ -130,7 +130,8 @@ struct ConcurrencyTests {
             let blocked = Task {
                 try await other.write { (tx) throws(SQLiteError) in try tx.execute("INSERT INTO items (name) VALUES ('x')") }
             }
-            try await Task.sleep(for: .milliseconds(200))
+            // The other database holds its writer slot: it waits in SQLite's busy handler.
+            #expect(await eventually { other.writerPool.inUse == 1 })
             let start = ContinuousClock.now
             blocked.cancel()
             let result = await blocked.result
