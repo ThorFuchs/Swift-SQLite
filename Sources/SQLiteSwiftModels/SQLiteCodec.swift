@@ -29,7 +29,11 @@ public struct SQLiteCodec<Value>: Sendable {
 
     /// Why a stored value could not be decoded.
     public struct CodecFailure: Error, Sendable, Hashable {
+        /// Why the value was refused, for the error message.
         public var reason: String
+        /// Creates a failure.
+        ///
+        /// - Parameter reason: Why the value was refused.
         public init(_ reason: String) { self.reason = reason }
     }
 

@@ -15,9 +15,13 @@ import SQLiteSwift
 /// Metadata: `sqlite.operation`, `sqlite.outcome`, `sqlite.duration_ms`,
 /// `sqlite.wait_ms` and, for failures, `sqlite.error`.
 public struct SQLiteLoggingObserver: SQLiteObserver {
+    /// The logger, or `nil` for the calling task's `Logger.current`.
     public let logger: Logger?
+    /// Operations at least this long are logged at `.notice`; `nil` turns that off.
     public let slowOperationThreshold: Duration?
 
+    /// Creates an observer that logs failures and slow operations.
+    ///
     /// - Parameters:
     ///   - logger: The logger. `nil` uses the calling task's `Logger.current`.
     ///   - slowOperationThreshold: Operations at least this long are logged at
@@ -29,6 +33,7 @@ public struct SQLiteLoggingObserver: SQLiteObserver {
 
     private static let retryable: Set<SQLiteError.Code> = [.busy, .deadlineExceeded, .instructionLimitExceeded, .interrupted]
 
+    /// Logs failures and slow operations.
     public func operationDidFinish(_ report: SQLiteOperationReport, context: Void) {
         let logger = self.logger ?? Logger.current
         let kind = report.operation.kind.name

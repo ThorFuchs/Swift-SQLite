@@ -15,10 +15,14 @@ import Musl
 public final class SQLiteManualClock: SQLiteClock {
     private let current: SQLiteLocked<SQLiteTimestamp>
 
+    /// Creates a clock that stands still until you advance it.
+    ///
+    /// - Parameter start: The first time it reports.
     public init(_ start: SQLiteTimestamp = SQLiteTimestamp(millisecondsSince1970: 1_700_000_000_000)) {
         current = SQLiteLocked(start)
     }
 
+    /// The current manual time.
     public func now() -> SQLiteTimestamp {
         current.withLock { $0 }
     }
@@ -36,8 +40,13 @@ public final class SQLiteManualClock: SQLiteClock {
 
 /// A fresh temporary directory, removed by ``remove()`` or on deinit.
 public final class SQLiteTemporaryDirectory: Sendable {
+    /// The directory's absolute path.
     public let path: String
 
+    /// Creates a uniquely named directory in the system's temporary directory.
+    ///
+    /// - Parameter prefix: The start of the directory's name.
+    /// - Throws: An error if the directory can't be created.
     public init(prefix: String = "sqliteswift") throws {
         let base = FileManager.default.temporaryDirectory.path
         var template = Array("\(base)/\(prefix).XXXXXX".utf8CString)
@@ -54,6 +63,7 @@ public final class SQLiteTemporaryDirectory: Sendable {
         "\(path)/\(name)"
     }
 
+    /// Removes the directory and everything in it. Safe to call more than once.
     public func remove() {
         try? FileManager.default.removeItem(atPath: path)
     }
@@ -67,14 +77,17 @@ public final class SQLiteTestLatch: Sendable {
     private let opened = Atomic<Bool>(false)
     private let entered = Atomic<Bool>(false)
 
+    /// Creates a closed latch.
     public init() {}
 
     /// Opens the latch; waiting code continues.
     public func open() { opened.store(true, ordering: .sequentiallyConsistent) }
+    /// Whether ``open()`` was called.
     public var isOpen: Bool { opened.load(ordering: .sequentiallyConsistent) }
 
     /// Called by the waiting side to signal that it reached the latch.
     public func markEntered() { entered.store(true, ordering: .sequentiallyConsistent) }
+    /// Whether the waiting side reached the latch.
     public var hasEntered: Bool { entered.load(ordering: .sequentiallyConsistent) }
 
     /// Blocks the calling (worker) thread until the latch opens or `timeout` passes.

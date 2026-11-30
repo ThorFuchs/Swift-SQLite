@@ -20,9 +20,16 @@ public enum SQLiteCompareAndSetResult: Sendable, Hashable {
 
 /// One `column = value` assignment for a compare-and-set update.
 public struct SQLiteAssignment: Sendable, Hashable {
+    /// The column to set.
     public var column: SQLiteIdentifier
+    /// The value to bind for it.
     public var value: SQLiteValue
 
+    /// Creates an assignment.
+    ///
+    /// - Parameters:
+    ///   - column: The column to set.
+    ///   - value: The value to bind for it.
     public init(_ column: SQLiteIdentifier, _ value: SQLiteValue) {
         self.column = column
         self.value = value
@@ -48,6 +55,10 @@ extension SQLiteTransaction {
     ///   - alsoRequire: An optional typed guard the row must also meet, for example
     ///     `.notIn("status", ["completed", "failed", "cancelled"])`. Its values are bound
     ///     as parameters. If it fails, the result is ``SQLiteCompareAndSetResult/guardFailed(currentVersion:)``.
+    /// - Returns: ``SQLiteCompareAndSetResult/updated(newVersion:)``, a conflict, a failed
+    ///   guard or ``SQLiteCompareAndSetResult/notFound``, as a value.
+    /// - Throws: ``SQLiteError/Code/invalidArgument`` for assignments that include the key
+    ///   or version column, and the errors of the statements themselves.
     public func compareAndSet(
         table: SQLiteIdentifier,
         idColumn: SQLiteIdentifier = "id",

@@ -31,6 +31,8 @@ public final class SQLiteLiveQuery<Record: SQLiteRecord> {
     @ObservationIgnored var readCount = 0
     @ObservationIgnored private var progressWaiters: [(condition: () -> Bool, continuation: CheckedContinuation<Void, Never>)] = []
 
+    /// Creates a live query. It reads nothing until ``run(bufferSize:)`` is called.
+    ///
     /// - Parameters:
     ///   - type: The record type.
     ///   - filter: Which rows to include; `nil` for all.

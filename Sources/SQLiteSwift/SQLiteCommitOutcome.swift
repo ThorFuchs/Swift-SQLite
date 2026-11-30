@@ -56,6 +56,14 @@ extension SQLiteDatabase {
     ///     stored ? acknowledge() : retry()
     /// }
     /// ```
+    ///
+    /// - Parameters:
+    ///   - limits: Time and instruction bounds for this call. `nil` uses
+    ///     ``SQLiteConfiguration/operationLimits``.
+    ///   - body: The transaction's work. It runs on the writer connection's thread.
+    /// - Returns: ``SQLiteCommitOutcome/committed(_:)`` with `body`'s value,
+    ///   ``SQLiteCommitOutcome/notCommitted(_:)`` with the error, or
+    ///   ``SQLiteCommitOutcome/unknown(_:)``.
     public func writeReportingOutcome<T: Sendable>(
         limits: SQLiteOperationLimits? = nil,
         _ body: @escaping @Sendable (SQLiteTransaction) throws(SQLiteError) -> T
@@ -80,6 +88,11 @@ extension SQLiteDatabase {
     /// own code writes again.
     ///
     /// - Returns: What `probe` returned: whether the transaction's marker is present.
+    /// - Parameters:
+    ///   - limits: Time and instruction bounds for the probe. `nil` uses
+    ///     ``SQLiteConfiguration/operationLimits``.
+    ///   - probe: Looks for the transaction's marker and returns whether it is there.
+    /// - Throws: What `probe` threw, or the errors of ``read(limits:_:)``.
     public func resolveCommit(
         limits: SQLiteOperationLimits? = nil,
         _ probe: @escaping @Sendable (SQLiteTransaction) throws(SQLiteError) -> Bool

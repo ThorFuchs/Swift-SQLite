@@ -16,13 +16,19 @@ import Tracing
 ///
 /// For the globally bootstrapped tracer use ``SQLiteTracing/observer()``.
 public struct SQLiteTracingObserver<T: Tracer>: SQLiteObserver {
+    /// The span started for the operation.
     public typealias Context = T.Span
+    /// The tracer that starts the spans.
     public let tracer: T
 
+    /// Creates an observer on a tracer.
+    ///
+    /// - Parameter tracer: The tracer that starts the spans.
     public init(tracer: T) {
         self.tracer = tracer
     }
 
+    /// Starts a client span for the operation, as a child of the task's current span.
     public func operationWillStart(_ operation: SQLiteOperation) -> T.Span {
         let span = tracer.startSpan("sqlite.\(operation.kind.name)", ofKind: .client)
         span.attributes["db.system.name"] = "sqlite"
@@ -30,6 +36,7 @@ public struct SQLiteTracingObserver<T: Tracer>: SQLiteObserver {
         return span
     }
 
+    /// Records the outcome on the span and ends it.
     public func operationDidFinish(_ report: SQLiteOperationReport, context span: T.Span) {
         span.attributes["db.sqlite.connection_wait_ms"] = report.connectionWait.milliseconds
         switch report.outcome {

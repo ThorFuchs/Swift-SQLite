@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Builds one DocC archive per documented module with the toolchain's own `docc`. No
 # package plugin is needed, so the package keeps zero dependencies. Any DocC warning
-# fails the build. Output: .build/docs/<Module>.doccarchive
+# fails the build, and so does a public declaration without a doc comment.
+# Output: .build/docs/<Module>.doccarchive
 set -eu
 cd "$(dirname "$0")/.."
 # Use docc from PATH, or the one in the active Xcode toolchain.
 DOCC="${DOCC:-$(command -v docc || xcrun --find docc)}"
 MODULES="${*:-SQLiteSwift SQLiteSwiftModels SQLiteSwiftModelContext SQLiteSwiftServer SQLiteSwiftJSON}"
+# Every public declaration needs a doc comment; DocC itself doesn't check that.
+python3 Scripts/check-doc-comments.py
 rm -rf .build/docs/symbols
 # Every trait on, so the server bridges are documented too.
 swift package --enable-all-traits --scratch-path .build/docs/build dump-symbol-graph --minimum-access-level public

@@ -44,7 +44,9 @@ extension SQLiteModelStore {
 /// The asynchronous sequence ``SQLiteModelStore/records(_:where:limits:bufferSize:)``
 /// returns. Each element is the full, current result.
 public struct SQLiteLiveRecords<Record: SQLiteRecord>: AsyncSequence, Sendable {
+    /// Each element is the full, current result.
     public typealias Element = [SQLiteRecordSnapshot<Record>]
+    /// Iterating throws only `SQLiteError`.
     public typealias Failure = SQLiteError
 
     let store: SQLiteModelStore
@@ -52,13 +54,16 @@ public struct SQLiteLiveRecords<Record: SQLiteRecord>: AsyncSequence, Sendable {
     let limits: SQLiteQueryLimits?
     let bufferSize: Int
 
+    /// Creates the iterator, which takes the first snapshot when it is first asked.
     public func makeAsyncIterator() -> Iterator {
         Iterator(sequence: self)
     }
 
     /// Iterate it from one task.
     public struct Iterator: AsyncIteratorProtocol {
+        /// Each element is the full, current result.
         public typealias Element = [SQLiteRecordSnapshot<Record>]
+        /// Iterating throws only `SQLiteError`.
         public typealias Failure = SQLiteError
 
         private let sequence: SQLiteLiveRecords
@@ -73,10 +78,13 @@ public struct SQLiteLiveRecords<Record: SQLiteRecord>: AsyncSequence, Sendable {
             self.sequence = sequence
         }
 
+        /// The next full result, or `nil` once the store closed.
         public mutating func next() async throws(SQLiteError) -> Element? {
             try await next(isolation: nil)
         }
 
+        /// The next full result, or `nil` once the store closed, without leaving the
+        /// caller's isolation.
         public mutating func next(isolation actor: isolated (any Actor)?) async throws(SQLiteError) -> Element? {
             while !finished {
                 if events == nil {

@@ -49,6 +49,12 @@ public struct SQLiteColumn<Record: SQLiteRecord, Value>: Sendable {
     // A plain function; a key path literal converts to it at the call site.
     let read: @Sendable (Record) -> Value
 
+    /// Describes a column.
+    ///
+    /// - Parameters:
+    ///   - name: The column's name in the table.
+    ///   - read: Reads the value from a record; a key path such as `\Article.title` works.
+    ///   - codec: Converts between the value and its stored form.
     public init(_ name: String, _ read: @escaping @Sendable (Record) -> Value, _ codec: SQLiteCodec<Value>) {
         self.name = name
         self.read = read
@@ -106,6 +112,8 @@ public struct SQLiteRecordDescriptor<Record: SQLiteRecord>: Sendable {
     let indexes: [String: Int]
     let build: @Sendable (SQLiteRecordRow<Record>) throws(SQLiteError) -> Record
 
+    /// Describes a record type: its table, key, columns and how to build it from a row.
+    ///
     /// - Parameters:
     ///   - table: The table name.
     ///   - key: The key column; its key path must be `\.id`.

@@ -9,7 +9,9 @@ import SQLiteSwift
 ///   changed. A row deleted and inserted again under the same key gets a new
 ///   incarnation, so an old snapshot never matches it (no ABA).
 public struct SQLiteRecordVersion: Sendable, Hashable, CustomStringConvertible {
+    /// Counts writes to the row since it was inserted, starting at 1.
     public let revision: Int64
+    /// Random bytes chosen when the row was inserted; a reinserted key gets new ones.
     public let incarnation: [UInt8]
 
     /// The number of bytes in an incarnation.
@@ -55,9 +57,16 @@ public struct SQLiteRecordVersion: Sendable, Hashable, CustomStringConvertible {
 
 /// An immutable record value together with the version it was read at.
 public struct SQLiteRecordSnapshot<Record: SQLiteRecord>: Sendable, Equatable {
+    /// The record as it was read.
     public let value: Record
+    /// The version the record was read at; pass it as the expectation of a write.
     public let version: SQLiteRecordVersion
 
+    /// Creates a snapshot.
+    ///
+    /// - Parameters:
+    ///   - value: The record.
+    ///   - version: The version it was read at.
     public init(value: Record, version: SQLiteRecordVersion) {
         self.value = value
         self.version = version

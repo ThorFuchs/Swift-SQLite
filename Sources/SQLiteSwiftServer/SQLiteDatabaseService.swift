@@ -21,12 +21,19 @@ import SQLiteSwift
 public struct SQLiteDatabaseService: Service {
     /// Maintenance on a fixed interval.
     public struct Maintenance: Sendable {
+        /// The time between two maintenance runs.
         public var interval: Duration
         /// A WAL checkpoint each interval; `nil` for none.
         public var checkpoint: SQLiteCheckpointMode?
         /// `PRAGMA optimize` each interval and before closing.
         public var optimize: Bool
 
+        /// Creates a maintenance schedule.
+        ///
+        /// - Parameters:
+        ///   - interval: The time between two runs.
+        ///   - checkpoint: The checkpoint mode each run, or `nil` for none.
+        ///   - optimize: Whether to run `PRAGMA optimize` each run and before closing.
         public init(every interval: Duration, checkpoint: SQLiteCheckpointMode? = .passive, optimize: Bool = true) {
             self.interval = interval
             self.checkpoint = checkpoint
@@ -34,14 +41,24 @@ public struct SQLiteDatabaseService: Service {
         }
     }
 
+    /// The database the service closes on shutdown.
     public let database: SQLiteDatabase
+    /// The maintenance schedule, or `nil` for none.
     public let maintenance: Maintenance?
 
+    /// Creates a service for a database.
+    ///
+    /// - Parameters:
+    ///   - database: The database to maintain and close.
+    ///   - maintenance: The schedule, or `nil` to only close on shutdown.
     public init(_ database: SQLiteDatabase, maintenance: Maintenance? = nil) {
         self.database = database
         self.maintenance = maintenance
     }
 
+    /// Runs maintenance until graceful shutdown, then closes the database.
+    ///
+    /// Maintenance failures are ignored; the next interval tries again.
     public func run() async throws {
         if let maintenance {
             _ = try? await cancelWhenGracefulShutdown { try await Self.maintain(self.database, maintenance) }

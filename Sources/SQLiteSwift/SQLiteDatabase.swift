@@ -51,6 +51,7 @@ public struct SQLiteCheckpointResult: Sendable, Hashable {
 /// - Task cancellation interrupts the running statement (`sqlite3_interrupt`), rolls
 ///   back and throws ``SQLiteError/Code/interrupted``.
 public final class SQLiteDatabase: Sendable {
+    /// The configuration the database was opened with.
     public let configuration: SQLiteConfiguration
     /// The schema version the migrations define (the number of migrations).
     public let supportedSchemaVersion: Int
@@ -95,6 +96,13 @@ public final class SQLiteDatabase: Sendable {
     ///   - configuration: Storage, pool size, durability and limits.
     ///   - migrations: Forward-only migrations numbered `1...n`. An empty list means
     ///     schema version 0.
+    /// - Returns: The open database. Call ``close()`` when you are done with it.
+    /// - Throws: ``SQLiteError/Code/invalidConfiguration`` for an unusable configuration,
+    ///   ``SQLiteError/Code/cantOpen`` or ``SQLiteError/Code/readOnly`` for a file that
+    ///   can't be opened for writing, ``SQLiteError/Code/schemaTooNew``,
+    ///   ``SQLiteError/Code/fileIdentityMismatch``, ``SQLiteError/Code/settingMismatch``
+    ///   for a setting that didn't take effect, ``SQLiteError/Code/migrationModified`` and
+    ///   ``SQLiteError/Code/migrationFailed``.
     public static func open(
         _ configuration: SQLiteConfiguration, migrations: [SQLiteMigration]
     ) async throws(SQLiteError) -> SQLiteDatabase {
@@ -153,6 +161,12 @@ public final class SQLiteDatabase: Sendable {
     ///   - limits: Time and instruction bounds for this call. `nil` uses
     ///     ``SQLiteConfiguration/operationLimits``.
     ///   - body: The transaction's work. It runs on the writer connection's thread.
+    /// - Returns: What `body` returned, after the commit.
+    /// - Throws: What `body` threw; ``SQLiteError/Code/deadlineExceeded`` or
+    ///   ``SQLiteError/Code/instructionLimitExceeded`` when a bound is reached,
+    ///   ``SQLiteError/Code/interrupted`` on cancellation, ``SQLiteError/Code/busy`` after
+    ///   the busy timeout, and ``SQLiteError/Code/closed`` after ``close()``; ``SQLiteError/Code/commitOutcomeUnknown`` if
+    ///   the commit's outcome is unknown. Only that code leaves the outcome open.
     @discardableResult
     public func write<T: Sendable>(
         limits: SQLiteOperationLimits? = nil,
@@ -172,6 +186,8 @@ public final class SQLiteDatabase: Sendable {
     ///   - limits: Time and instruction bounds for this call. `nil` uses
     ///     ``SQLiteConfiguration/operationLimits``.
     ///   - body: The transaction's work and its decision.
+    /// - Returns: The value `body` returned with its decision.
+    /// - Throws: As ``write(limits:_:)``.
     @discardableResult
     public func writeOrRollback<T: Sendable>(
         limits: SQLiteOperationLimits? = nil,
@@ -217,6 +233,11 @@ public final class SQLiteDatabase: Sendable {
     ///   - limits: Time and instruction bounds for this call. `nil` uses
     ///     ``SQLiteConfiguration/operationLimits``.
     ///   - body: The transaction's work. It runs on a reader connection's thread.
+    /// - Returns: What `body` returned.
+    /// - Throws: What `body` threw; ``SQLiteError/Code/deadlineExceeded`` or
+    ///   ``SQLiteError/Code/instructionLimitExceeded`` when a bound is reached,
+    ///   ``SQLiteError/Code/interrupted`` on cancellation, ``SQLiteError/Code/busy`` after
+    ///   the busy timeout, and ``SQLiteError/Code/closed`` after ``close()``.
     @discardableResult
     public func read<T: Sendable>(
         limits: SQLiteOperationLimits? = nil,
@@ -267,6 +288,11 @@ public final class SQLiteDatabase: Sendable {
     /// `.truncate` also truncates the WAL file to zero bytes when it succeeds fully.
     /// Readers holding old snapshots can make `.full`, `.restart` and `.truncate`
     /// wait up to the busy timeout and then throw ``SQLiteError/Code/busy``.
+    ///
+    /// - Parameter mode: How far the checkpoint goes. Default ``SQLiteCheckpointMode/passive``.
+    /// - Returns: The WAL's size and how much of it was copied back.
+    /// - Throws: ``SQLiteError/Code/busy`` if readers held the WAL past the busy timeout,
+    ///   ``SQLiteError/Code/closed`` after ``close()``.
     @discardableResult
     public func checkpoint(_ mode: SQLiteCheckpointMode = .passive) async throws(SQLiteError) -> SQLiteCheckpointResult {
         try await observed(.checkpoint) { (measure) async throws(SQLiteError) -> SQLiteCheckpointResult in
@@ -465,7 +491,9 @@ public struct SQLiteEffectiveSettings: Sendable, Hashable {
     public var journalMode: String
     /// `PRAGMA synchronous`: 1 = NORMAL, 2 = FULL, 3 = EXTRA.
     public var synchronous: Int
+    /// `PRAGMA foreign_keys`: whether foreign-key constraints are enforced.
     public var foreignKeys: Bool
+    /// `PRAGMA trusted_schema`: whether functions in the schema may run with side effects.
     public var trustedSchema: Bool
     /// `PRAGMA fullfsync` (only meaningful on Apple platforms).
     public var fullFSync: Bool

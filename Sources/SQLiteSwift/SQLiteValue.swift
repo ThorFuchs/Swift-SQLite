@@ -47,18 +47,22 @@ public enum SQLiteValue: Sendable, Hashable, CustomStringConvertible {
 }
 
 extension SQLiteValue: ExpressibleByNilLiteral {
+    /// Creates ``null`` from `nil`.
     public init(nilLiteral: ()) { self = .null }
 }
 
 extension SQLiteValue: ExpressibleByIntegerLiteral {
+    /// Creates ``integer(_:)`` from an integer literal.
     public init(integerLiteral value: Int64) { self = .integer(value) }
 }
 
 extension SQLiteValue: ExpressibleByFloatLiteral {
+    /// Creates ``real(_:)`` from a floating-point literal.
     public init(floatLiteral value: Double) { self = .real(value) }
 }
 
 extension SQLiteValue: ExpressibleByStringLiteral {
+    /// Creates ``text(_:)`` from a string literal.
     public init(stringLiteral value: String) { self = .text(value) }
 }
 
@@ -86,13 +90,21 @@ public struct SQLiteRow: Sendable, Hashable, RandomAccessCollection {
     /// The column values in result order.
     public let values: [SQLiteValue]
 
+    /// Creates a row.
+    ///
+    /// - Parameters:
+    ///   - columnNames: The result's column names, in order.
+    ///   - values: The row's values, in the same order.
     public init(columnNames: [String], values: [SQLiteValue]) {
         self.columnNames = columnNames
         self.values = values
     }
 
+    /// The position of the first value.
     public var startIndex: Int { values.startIndex }
+    /// The position one past the last value.
     public var endIndex: Int { values.endIndex }
+    /// The value at a zero-based column index.
     public subscript(position: Int) -> SQLiteValue { values[position] }
 
     /// The value of the first column with this name, or `nil` if there is none.
@@ -164,6 +176,11 @@ public struct SQLiteChanges: Sendable, Hashable {
     /// The connection's last inserted rowid (`sqlite3_last_insert_rowid`).
     public var lastInsertRowID: Int64
 
+    /// Creates a statement's effect.
+    ///
+    /// - Parameters:
+    ///   - changedRows: Rows the statement changed.
+    ///   - lastInsertRowID: The connection's last inserted rowid.
     public init(changedRows: Int, lastInsertRowID: Int64) {
         self.changedRows = changedRows
         self.lastInsertRowID = lastInsertRowID

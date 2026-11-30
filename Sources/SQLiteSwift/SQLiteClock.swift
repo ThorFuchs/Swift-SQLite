@@ -12,8 +12,12 @@ import Musl
 ///
 /// Store it in an `INTEGER` column; comparisons in SQL then match comparisons here.
 public struct SQLiteTimestamp: Sendable, Hashable, Comparable, CustomStringConvertible {
+    /// Milliseconds since 1970-01-01T00:00:00Z; negative before it.
     public var millisecondsSince1970: Int64
 
+    /// Creates a timestamp.
+    ///
+    /// - Parameter millisecondsSince1970: Milliseconds since 1970-01-01T00:00:00Z.
     public init(millisecondsSince1970: Int64) {
         self.millisecondsSince1970 = millisecondsSince1970
     }
@@ -54,8 +58,10 @@ public protocol SQLiteClock: Sendable {
 
 /// The system wall clock (`CLOCK_REALTIME`).
 public struct SQLiteSystemClock: SQLiteClock {
+    /// Creates the system clock.
     public init() {}
 
+    /// Reads `CLOCK_REALTIME`, truncated to whole milliseconds.
     public func now() -> SQLiteTimestamp {
         var spec = timespec()
         clock_gettime(CLOCK_REALTIME, &spec)

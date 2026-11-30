@@ -17,10 +17,14 @@ import SQLiteSwift
 /// `SQLiteError.Code` name. `database` appears only if you name the database; the
 /// file path is never used, so the cardinality stays bounded.
 public struct SQLiteMetricsObserver: SQLiteObserver {
+    /// The start of every metric label.
     public let prefix: String
+    /// The database name added as a dimension, if any.
     public let database: String?
     let factory: any MetricsFactory
 
+    /// Creates an observer that records durations, waits and error counts.
+    ///
     /// - Parameters:
     ///   - prefix: The start of every metric label.
     ///   - database: A short, stable name for this database, added as a dimension.
@@ -31,6 +35,7 @@ public struct SQLiteMetricsObserver: SQLiteObserver {
         self.factory = factory
     }
 
+    /// Records the operation's duration, wait and outcome.
     public func operationDidFinish(_ report: SQLiteOperationReport, context: Void) {
         var base = [("operation", report.operation.kind.name)]
         if let database { base.append(("database", database)) }

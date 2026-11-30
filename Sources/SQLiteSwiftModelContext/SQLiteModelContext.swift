@@ -96,6 +96,9 @@ public final class SQLiteModelContext {
     /// Reports the next committed save as `commitOutcomeUnknown`.
     var reportNextCommitAsUnknownForTesting = false
 
+    /// Creates a context on a store.
+    ///
+    /// - Parameter store: The store whose records the context reads, edits and saves.
     public init(store: SQLiteModelStore) {
         self.store = store
     }

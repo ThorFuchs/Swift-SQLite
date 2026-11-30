@@ -48,15 +48,19 @@ public struct SQLitePredicate: Sendable, Hashable {
     public static func notEquals(_ column: SQLiteIdentifier, _ value: SQLiteValue) -> SQLitePredicate {
         SQLitePredicate(.notEquals(column, value))
     }
+    /// The column is less than the value (`column < ?`).
     public static func lessThan(_ column: SQLiteIdentifier, _ value: SQLiteValue) -> SQLitePredicate {
         SQLitePredicate(.lessThan(column, value))
     }
+    /// The column is less than or equal to the value (`column <= ?`).
     public static func lessThanOrEqual(_ column: SQLiteIdentifier, _ value: SQLiteValue) -> SQLitePredicate {
         SQLitePredicate(.lessThanOrEqual(column, value))
     }
+    /// The column is greater than the value (`column > ?`).
     public static func greaterThan(_ column: SQLiteIdentifier, _ value: SQLiteValue) -> SQLitePredicate {
         SQLitePredicate(.greaterThan(column, value))
     }
+    /// The column is greater than or equal to the value (`column >= ?`).
     public static func greaterThanOrEqual(_ column: SQLiteIdentifier, _ value: SQLiteValue) -> SQLitePredicate {
         SQLitePredicate(.greaterThanOrEqual(column, value))
     }
@@ -69,9 +73,11 @@ public struct SQLitePredicate: Sendable, Hashable {
     public static func notIn(_ column: SQLiteIdentifier, _ values: [SQLiteValue]) -> SQLitePredicate {
         SQLitePredicate(.notIn(column, values))
     }
+    /// The column is NULL (`column IS NULL`).
     public static func isNull(_ column: SQLiteIdentifier) -> SQLitePredicate {
         SQLitePredicate(.isNull(column))
     }
+    /// The column is not NULL (`column IS NOT NULL`).
     public static func isNotNull(_ column: SQLiteIdentifier) -> SQLitePredicate {
         SQLitePredicate(.isNotNull(column))
     }
@@ -102,15 +108,19 @@ public struct SQLitePredicate: Sendable, Hashable {
     public static func notEquals(_ column: SQLiteIdentifier, path: SQLiteJSONPath, _ value: SQLiteValue) -> SQLitePredicate {
         SQLitePredicate(.jsonCompare(column, path, "<>", value))
     }
+    /// The value at `path` is less than `value` (`column ->> 'path' < ?`).
     public static func lessThan(_ column: SQLiteIdentifier, path: SQLiteJSONPath, _ value: SQLiteValue) -> SQLitePredicate {
         SQLitePredicate(.jsonCompare(column, path, "<", value))
     }
+    /// The value at `path` is less than or equal to `value` (`column ->> 'path' <= ?`).
     public static func lessThanOrEqual(_ column: SQLiteIdentifier, path: SQLiteJSONPath, _ value: SQLiteValue) -> SQLitePredicate {
         SQLitePredicate(.jsonCompare(column, path, "<=", value))
     }
+    /// The value at `path` is greater than `value` (`column ->> 'path' > ?`).
     public static func greaterThan(_ column: SQLiteIdentifier, path: SQLiteJSONPath, _ value: SQLiteValue) -> SQLitePredicate {
         SQLitePredicate(.jsonCompare(column, path, ">", value))
     }
+    /// The value at `path` is greater than or equal to `value` (`column ->> 'path' >= ?`).
     public static func greaterThanOrEqual(_ column: SQLiteIdentifier, path: SQLiteJSONPath, _ value: SQLiteValue) -> SQLitePredicate {
         SQLitePredicate(.jsonCompare(column, path, ">=", value))
     }
@@ -233,8 +243,12 @@ public struct SQLitePredicate: Sendable, Hashable {
 
 /// The position after the last row of a page: the values of its key columns.
 public struct SQLiteKeysetCursor: Sendable, Hashable {
+    /// The key column values of the last row, in key order.
     public var values: [SQLiteValue]
 
+    /// Creates a cursor.
+    ///
+    /// - Parameter values: The key column values of the last row, in key order.
     public init(values: [SQLiteValue]) {
         self.values = values
     }
@@ -339,12 +353,17 @@ extension SQLiteTransaction {
 /// Paths are checked when the predicate is rendered and then written into the SQL as
 /// a literal, which lets SQLite use an index on the same path; values are always bound.
 public struct SQLiteJSONPath: Sendable, Hashable, ExpressibleByStringLiteral, CustomStringConvertible {
+    /// The path as written, for example `$.status`.
     public let path: String
 
+    /// Creates a path. It is checked when a predicate that uses it is rendered.
+    ///
+    /// - Parameter path: A path such as `$.owner.name` or `$.items[0]`.
     public init(_ path: String) {
         self.path = path
     }
 
+    /// Creates a path from a string literal, so `"$.status"` can stand for one.
     public init(stringLiteral value: String) {
         self.init(value)
     }

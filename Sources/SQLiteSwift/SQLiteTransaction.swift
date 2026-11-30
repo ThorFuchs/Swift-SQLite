@@ -22,6 +22,7 @@ public final class SQLiteTransaction {
         case write
     }
 
+    /// Whether this is a read or a write transaction.
     public let kind: Kind
     let core: SQLiteConnectionCore
     private var isValid = true
@@ -71,6 +72,10 @@ public final class SQLiteTransaction {
     ///   - sql: Exactly one SQL statement. Use `?` placeholders for values.
     ///   - bindings: One value per placeholder, in order.
     /// - Returns: The rows changed and the last inserted rowid.
+    /// - Throws: ``SQLiteError/Code/invalidArgument`` for SQL with more than one
+    ///   statement or a wrong number of bindings, ``SQLiteError/Code/misuse`` after the
+    ///   transaction's closure returned, and SQLite's errors, such as
+    ///   ``SQLiteError/Code/constraint``.
     @discardableResult
     public func execute(_ sql: String, _ bindings: [SQLiteValue] = []) throws(SQLiteError) -> SQLiteChanges {
         try ensureUsable()
@@ -130,6 +135,14 @@ public final class SQLiteTransaction {
     /// More rows than the row limit throw ``SQLiteError/Code/rowLimitExceeded``;
     /// more bytes than the byte budget throw ``SQLiteError/Code/resultTooLarge``.
     /// Results are never silently truncated.
+    ///
+    /// - Parameters:
+    ///   - sql: Exactly one SQL statement. Use `?` placeholders for values.
+    ///   - bindings: One value per placeholder, in order.
+    ///   - limits: Row and byte limits, or `nil` for the configured defaults.
+    /// - Returns: Every row of the result.
+    /// - Throws: ``SQLiteError/Code/rowLimitExceeded``, ``SQLiteError/Code/resultTooLarge``,
+    ///   and the errors of ``execute(_:_:)``.
     public func query(
         _ sql: String, _ bindings: [SQLiteValue] = [], limits: SQLiteQueryLimits? = nil
     ) throws(SQLiteError) -> [SQLiteRow] {
@@ -160,6 +173,13 @@ public final class SQLiteTransaction {
     /// TEXT comes back as ``SQLiteRawValue/text(_:)`` bytes, exactly as stored,
     /// including invalid UTF-8 and embedded NUL bytes; nothing is decoded or repaired.
     /// Limits work as in ``query(_:_:limits:)``.
+    ///
+    /// - Parameters:
+    ///   - sql: Exactly one SQL statement. Use `?` placeholders for values.
+    ///   - bindings: One value per placeholder, in order, bound byte for byte.
+    ///   - limits: Row and byte limits, or `nil` for the configured defaults.
+    /// - Returns: Every row of the result, with the stored bytes.
+    /// - Throws: As ``query(_:_:limits:)``.
     public func queryRaw(
         _ sql: String, _ bindings: [SQLiteRawValue] = [], limits: SQLiteQueryLimits? = nil
     ) throws(SQLiteError) -> [SQLiteRawRow] {
@@ -181,6 +201,11 @@ public final class SQLiteTransaction {
 
     /// Runs a query and returns the first column of the first row, or `nil` if there
     /// is no row.
+    ///
+    /// - Parameters:
+    ///   - sql: Exactly one SQL statement. Use `?` placeholders for values.
+    ///   - bindings: One value per placeholder, in order.
+    /// - Throws: As ``query(_:_:limits:)``.
     public func scalar(_ sql: String, _ bindings: [SQLiteValue] = []) throws(SQLiteError) -> SQLiteValue? {
         try queryOne(sql, bindings)?.values.first
     }

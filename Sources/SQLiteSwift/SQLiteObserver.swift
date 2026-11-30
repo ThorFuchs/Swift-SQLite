@@ -12,22 +12,38 @@ public struct SQLiteOperation: Sendable, Hashable, CustomStringConvertible {
 
         public var description: String { name }
 
+        /// A ``SQLiteDatabase/read(limits:_:)`` call.
         public static let read = Kind("read")
+        /// A ``SQLiteDatabase/write(limits:_:)`` or ``SQLiteDatabase/writeOrRollback(limits:_:)`` call.
         public static let write = Kind("write")
+        /// A ``SQLiteDatabase/resolveCommit(limits:_:)`` call.
         public static let resolveCommit = Kind("resolve_commit")
+        /// A WAL checkpoint.
         public static let checkpoint = Kind("checkpoint")
+        /// A ``SQLiteDatabase/backup(to:pagesPerStep:limits:progress:)`` call.
         public static let backup = Kind("backup")
+        /// A ``SQLiteDatabase/vacuum(into:limits:)`` call.
         public static let vacuumInto = Kind("vacuum_into")
+        /// A full integrity check.
         public static let integrityCheck = Kind("integrity_check")
+        /// A quick integrity check.
         public static let quickCheck = Kind("quick_check")
+        /// A `PRAGMA optimize` run.
         public static let optimize = Kind("optimize")
+        /// An incremental vacuum.
         public static let incrementalVacuum = Kind("incremental_vacuum")
     }
 
+    /// What kind of operation it is.
     public let kind: Kind
     /// The database file, or `":memory:"`.
     public let path: String
 
+    /// Creates an operation description.
+    ///
+    /// - Parameters:
+    ///   - kind: What kind of operation it is.
+    ///   - path: The database file, or `":memory:"`.
     public init(kind: Kind, path: String) {
         self.kind = kind
         self.path = path
@@ -50,14 +66,23 @@ public struct SQLiteOperationReport: Sendable {
         case failed(SQLiteError)
     }
 
+    /// The operation this report describes.
     public let operation: SQLiteOperation
     /// The time spent waiting for a connection (and the writer lock) before the work
     /// started. Long waits mean contention.
     public let connectionWait: Duration
     /// The whole operation, including the wait.
     public let duration: Duration
+    /// How the operation ended.
     public let outcome: Outcome
 
+    /// Creates a report.
+    ///
+    /// - Parameters:
+    ///   - operation: The operation.
+    ///   - connectionWait: The time spent waiting for a connection.
+    ///   - duration: The whole operation, including the wait.
+    ///   - outcome: How it ended.
     public init(operation: SQLiteOperation, connectionWait: Duration, duration: Duration, outcome: Outcome) {
         self.operation = operation
         self.connectionWait = connectionWait
@@ -97,6 +122,8 @@ public protocol SQLiteObserver: Sendable {
 }
 
 extension SQLiteObserver where Context == Void {
+    /// Does nothing; observers without a context only implement
+    /// ``SQLiteObserver/operationDidFinish(_:context:)``.
     public func operationWillStart(_ operation: SQLiteOperation) {}
 }
 
@@ -165,20 +192,29 @@ extension SQLiteDatabase {
 ///
 /// They start in order and finish in reverse order, like nested scopes.
 public struct SQLiteObservers: SQLiteObserver {
+    /// The observers, in the order they start.
     public let observers: [any SQLiteObserver]
 
+    /// Combines observers.
+    ///
+    /// - Parameter observers: The observers, in the order they start.
     public init(_ observers: any SQLiteObserver...) {
         self.observers = observers
     }
 
+    /// Combines an array of observers.
+    ///
+    /// - Parameter observers: The observers, in the order they start.
     public init(_ observers: [any SQLiteObserver]) {
         self.observers = observers
     }
 
+    /// Starts every observer in order and keeps their contexts.
     public func operationWillStart(_ operation: SQLiteOperation) -> [any Sendable] {
         observers.map { Self.start($0, operation) }
     }
 
+    /// Finishes every observer in reverse order, each with its own context.
     public func operationDidFinish(_ report: SQLiteOperationReport, context: [any Sendable]) {
         for (observer, value) in zip(observers, context).reversed() {
             Self.finish(observer, report, value)

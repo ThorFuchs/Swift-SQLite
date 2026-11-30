@@ -41,6 +41,9 @@ public final class SQLiteModelStore: Sendable {
     /// Managed writes run one at a time, so batches are published in commit order.
     private let turn = SQLiteAsyncTurn()
 
+    /// Creates a store, optionally with a durable change log so subscribers can resume
+    /// after a restart.
+    ///
     /// - Parameters:
     ///   - database: The database. Its migrations include
     ///     ``SQLiteModelSchema/migration(version:name:)`` and, with a change log,
