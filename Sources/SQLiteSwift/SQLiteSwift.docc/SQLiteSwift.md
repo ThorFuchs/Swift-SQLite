@@ -28,6 +28,8 @@ and none of the domain logic:
   bounded and byte-exact reads, a bounded statement cache and an injectable clock for
   expiry queries.
 
+![Async tasks call write or read on SQLiteDatabase. Writes wait for the single writer slot, reads for one of the reader slots; each slot belongs to a connection on its own thread, which works on the database file and its WAL.](architecture)
+
 On Apple platforms SQLiteSwift links the system SQLite. On Linux it compiles a
 pinned, unmodified SQLite amalgamation.
 

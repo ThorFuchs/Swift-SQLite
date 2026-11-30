@@ -259,6 +259,8 @@ do {
 }
 ```
 
+![A write either rolls back before COMMIT, commits, fails at COMMIT while the transaction is still open and rolls back with a typed error, or fails at COMMIT after the transaction ended, which leaves the outcome unknown until resolveCommit decides it with a fresh read.](commit-outcomes)
+
 ``SQLiteDatabase/writeReportingOutcome(limits:_:)`` returns the same three outcomes
 as a ``SQLiteCommitOutcome`` value instead of throwing.
 

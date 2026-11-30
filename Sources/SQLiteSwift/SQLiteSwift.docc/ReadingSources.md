@@ -42,6 +42,8 @@ the open fails if the path names a different file once SQLite has opened it.
 
 ### Seal a file for immutable reading
 
+![A rollback store in a private staging file is written, sealed with vacuum(into:), opened as an immutable, confined SQLiteSource, checked with quickCheck and then read.](sealing)
+
 Build the data in a private store, then write a sealed copy and check it without
 opening it read-write:
 

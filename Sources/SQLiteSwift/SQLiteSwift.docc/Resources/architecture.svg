@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" width="760" height="300" role="img" aria-label="SQLiteDatabase: one writer and a pool of readers, each on its own thread">
+<title>SQLiteDatabase: one writer and a pool of readers, each on its own thread</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6b82"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#1d2633">
+<rect x="20" y="60" width="150" height="70" rx="8" fill="#e8f1ff" stroke="#2f6fd6" stroke-width="1.5"/>
+<text x="95.0" y="91.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2633">write { tx in … }</text>
+<text x="95.0" y="107.0" text-anchor="middle" font-size="11" fill="#5b6b82">your async tasks</text>
+<rect x="20" y="170" width="150" height="70" rx="8" fill="#e8f1ff" stroke="#2f6fd6" stroke-width="1.5"/>
+<text x="95.0" y="201.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2633">read { tx in … }</text>
+<text x="95.0" y="217.0" text-anchor="middle" font-size="11" fill="#5b6b82">your async tasks</text>
+<rect x="210" y="30" width="170" height="240" rx="12" fill="#f4f6fa" stroke="#5b6b82" stroke-width="1.5"/>
+<text x="295.0" y="146.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2633"></text>
+<text x="295.0" y="162.0" text-anchor="middle" font-size="11" fill="#5b6b82"></text>
+<text x="295" y="52" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2633">SQLiteDatabase</text>
+<rect x="225" y="70" width="140" height="50" rx="8" fill="#f4f6fa" stroke="#5b6b82" stroke-width="1.5"/>
+<text x="295.0" y="91.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2633">writer slot</text>
+<text x="295.0" y="107.0" text-anchor="middle" font-size="11" fill="#5b6b82">1, FIFO waiters</text>
+<rect x="225" y="180" width="140" height="50" rx="8" fill="#f4f6fa" stroke="#5b6b82" stroke-width="1.5"/>
+<text x="295.0" y="201.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2633">reader slots</text>
+<text x="295.0" y="217.0" text-anchor="middle" font-size="11" fill="#5b6b82">4 by default</text>
+<text x="295" y="255" text-anchor="middle" font-size="10.5" fill="#5b6b82">waits count against the deadline</text>
+<rect x="420" y="60" width="170" height="70" rx="8" fill="#e7f6ec" stroke="#2e8a4e" stroke-width="1.5"/>
+<text x="505.0" y="83.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2633">writer thread</text>
+<text x="505.0" y="99.0" text-anchor="middle" font-size="11" fill="#5b6b82">BEGIN IMMEDIATE</text>
+<text x="505.0" y="115.0" text-anchor="middle" font-size="11" fill="#5b6b82">synchronous=FULL</text>
+<rect x="420" y="160" width="170" height="70" rx="8" fill="#e7f6ec" stroke="#2e8a4e" stroke-width="1.5"/>
+<text x="505.0" y="191.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2633"></text>
+<text x="505.0" y="207.0" text-anchor="middle" font-size="11" fill="#5b6b82"></text>
+<rect x="426" y="166" width="170" height="70" rx="8" fill="#e7f6ec" stroke="#2e8a4e" stroke-width="1.5"/>
+<text x="511.0" y="197.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2633"></text>
+<text x="511.0" y="213.0" text-anchor="middle" font-size="11" fill="#5b6b82"></text>
+<rect x="432" y="172" width="170" height="70" rx="8" fill="#e7f6ec" stroke="#2e8a4e" stroke-width="1.5"/>
+<text x="517.0" y="195.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2633">reader threads</text>
+<text x="517.0" y="211.0" text-anchor="middle" font-size="11" fill="#5b6b82">WAL snapshot reads</text>
+<text x="517.0" y="227.0" text-anchor="middle" font-size="11" fill="#5b6b82"></text>
+<path d="M630,109 a55.0,9 0 0 1 110,0 v92 a55.0,9 0 0 1 -110,0 z" fill="#f4f6fa" stroke="#5b6b82" stroke-width="1.5"/>
+<path d="M630,109 a55.0,9 0 0 0 110,0" fill="none" stroke="#5b6b82" stroke-width="1.5"/>
+<text x="685.0" y="155.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2633">database</text>
+<text x="685.0" y="171.0" text-anchor="middle" font-size="11" fill="#5b6b82">file + WAL</text>
+<path d="M170,95 L225,95" fill="none" stroke="#5b6b82" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M170,205 L225,205" fill="none" stroke="#5b6b82" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M365,95 L420,95" fill="none" stroke="#5b6b82" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M365,205 L420,205" fill="none" stroke="#5b6b82" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M590,95 L612,95 L612,130 L630,130" fill="none" stroke="#5b6b82" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M602,210 L612,210 L612,180 L630,180" fill="none" stroke="#5b6b82" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="380" y="290" text-anchor="middle" font-size="11" fill="#5b6b82">No SQLite call runs on the cooperative pool; close() joins every thread.</text>
+</g></svg>
