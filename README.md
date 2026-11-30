@@ -181,6 +181,8 @@ Guides: [Defining records](Sources/SQLiteSwiftModels/SQLiteSwiftModels.docc/Defi
 - [Getting Started](Sources/SQLiteSwift/SQLiteSwift.docc/GettingStarted.md):
   migrations, reads and writes, compare-and-set, pagination, limits, commit
   outcomes and errors.
+- [Testing your store](Sources/SQLiteSwiftTesting/SQLiteSwiftTesting.docc/TestingYourStore.md):
+  the conformance kit, fault injection and deterministic test helpers.
 - API reference: every public symbol is documented in DocC, and
   `Scripts/check-doc-comments.py` keeps it so. Build the archives for every module
   with `Scripts/build-docs.sh`.

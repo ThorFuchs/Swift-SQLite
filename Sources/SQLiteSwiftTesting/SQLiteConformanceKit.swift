@@ -83,8 +83,13 @@ public struct SQLiteConformanceKit: Sendable {
 
     /// The outcome of one check.
     public enum Outcome: Sendable, Hashable {
+        /// The setup behaved as the check requires.
         case passed
+        /// The setup didn't; the string says what was observed instead.
         case failed(String)
+        /// The check doesn't apply to this setup (for example a crash image of an
+        /// in-memory database, or a commit failure without foreign keys); the string
+        /// says why.
         case skipped(String)
     }
 

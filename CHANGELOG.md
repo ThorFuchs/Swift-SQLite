@@ -11,6 +11,10 @@
   list what they return and which error codes they throw.
 - `Scripts/check-doc-comments.py`, run by `Scripts/build-docs.sh`, fails on a public
   declaration without a doc comment.
+- `SQLiteSwiftTesting` has its own DocC catalog: an overview and the article
+  "Testing your store" (the 13 conformance checks, fault injection, temporary
+  directories, the manual clock, latches instead of sleeps, crash images). It is
+  built with the other archives.
 
 ### Changed
 
