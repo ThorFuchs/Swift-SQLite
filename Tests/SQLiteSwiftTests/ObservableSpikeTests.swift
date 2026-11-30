@@ -276,7 +276,7 @@ private actor SaveGate {
     func release() { released = true; releaseWaiter?.resume(); releaseWaiter = nil }
 }
 
-@Suite("Local snapshot and observation spike")
+@Suite("Local snapshot and observation spike", .timeLimit(.minutes(2)))
 struct ObservableSpikeTests {
     static let migrations = [SQLiteMigration(version: 1, name: "articles", sql: """
         CREATE TABLE articles(id TEXT PRIMARY KEY, title TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision >= 1));

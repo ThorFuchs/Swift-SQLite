@@ -5,7 +5,7 @@ import SQLiteSwift
 import SQLiteSwiftTesting
 import Testing
 
-@Suite("Rollback-store profile")
+@Suite("Rollback-store profile", .tags(.durability), .timeLimit(.minutes(2)))
 struct RollbackStoreTests {
     private func sidecars(_ path: String) -> [String] {
         ["-journal", "-wal", "-shm"].filter { FileManager.default.fileExists(atPath: path + $0) }

@@ -6,7 +6,7 @@ import Testing
 
 /// SQLite's built-in JSON functions, on every platform: Apple's system SQLite and the
 /// amalgamation compiled on Linux. Values are always bound, never pasted into SQL.
-@Suite("JSON in SQL")
+@Suite("JSON in SQL", .timeLimit(.minutes(2)))
 struct JSONTests {
     private let migrations = [
         SQLiteMigration(version: 1, name: "docs", sql: """

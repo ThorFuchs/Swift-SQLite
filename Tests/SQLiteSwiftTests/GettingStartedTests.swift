@@ -5,7 +5,7 @@ import SQLiteSwiftTesting
 import Testing
 
 /// Compiles and runs the code from the Getting Started guide.
-@Suite("Getting Started guide")
+@Suite("Getting Started guide", .tags(.documentation), .timeLimit(.minutes(2)))
 struct GettingStartedTests {
     static let migrations = [
         SQLiteMigration(version: 1, name: "tasks", sql: """

@@ -4,7 +4,7 @@ import SQLiteSwift
 import SQLiteSwiftTesting
 import Testing
 
-@Suite("Bounded reads and statement cache")
+@Suite("Bounded reads and statement cache", .tags(.limits), .timeLimit(.minutes(2)))
 struct LimitsTests {
     @Test("Default limits: 1 MiB results, 16 MiB hard cap, 10,000 rows, 32 statements")
     func defaults() {

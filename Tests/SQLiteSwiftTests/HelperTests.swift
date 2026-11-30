@@ -11,7 +11,7 @@ import Glibc
 import Musl
 #endif
 
-@Suite("Migrations, compare-and-set, expiry and checkpoints")
+@Suite("Migrations, compare-and-set, expiry and checkpoints", .timeLimit(.minutes(2)))
 struct HelperTests {
     @Test("Migrations set user_version and run once each")
     func migrationsApply() async throws {

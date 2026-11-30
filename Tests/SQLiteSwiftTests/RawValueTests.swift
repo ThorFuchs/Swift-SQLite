@@ -4,7 +4,7 @@ import SQLiteSwift
 import SQLiteSwiftTesting
 import Testing
 
-@Suite("Raw, byte-exact values")
+@Suite("Raw, byte-exact values", .timeLimit(.minutes(2)))
 struct RawValueTests {
     private let rawSchema = [
         SQLiteMigration(version: 1, name: "raw", sql: "CREATE TABLE raw (id INTEGER PRIMARY KEY, t TEXT, b BLOB);")

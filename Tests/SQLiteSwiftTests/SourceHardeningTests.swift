@@ -46,7 +46,7 @@ private func refusal(_ sql: String, on source: SQLiteSource) async -> SQLiteErro
     await caught { try await source.read { (tx) throws(SQLiteError) in try tx.queryRaw(sql, []) } }
 }
 
-@Suite("Source hardening")
+@Suite("Source hardening", .tags(.source), .timeLimit(.minutes(2)))
 struct SourceHardeningTests {
     // MARK: Table and function authority
 

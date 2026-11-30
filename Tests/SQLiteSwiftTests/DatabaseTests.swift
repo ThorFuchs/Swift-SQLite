@@ -12,7 +12,7 @@ import Glibc
 import Musl
 #endif
 
-@Suite("Database basics")
+@Suite("Database basics", .timeLimit(.minutes(2)))
 struct DatabaseTests {
     @Test("Values round-trip through bindings and results")
     func roundTrip() async throws {
@@ -226,7 +226,7 @@ struct DatabaseTests {
         }
         #expect(await latch.waitUntilEntered())
         let closing = Task { await database.close() }
-        try await Task.sleep(for: .milliseconds(50))
+        #expect(await eventually { database.writerPool.isClosed })  // close() waits for the write
         latch.open()
         try await running.value
         await closing.value

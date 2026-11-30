@@ -107,6 +107,25 @@ struct ServerBridgeTests {
         #expect(failed.attributes["db.response.status_code"]?.toSpanAttribute() == .string("constraint"))
         #expect(database[0].status == nil)
     }
+
+    @Test("Tracing: a rolled-back write is marked, and the global tracer works without a bootstrap")
+    func tracingRollbackAndGlobalTracer() async throws {
+        let tracer = InMemoryTracer()
+        try await withServerDatabase(observer: SQLiteTracingObserver(tracer: tracer)) { database in
+            try await database.writeOrRollback { (tx) throws(SQLiteError) in
+                try tx.execute("INSERT INTO items (name) VALUES ('discarded')")
+                return .rollback(())
+            }
+        }
+        let span = try #require(tracer.finishedSpans.first { $0.operationName == "sqlite.write" })
+        #expect(span.attributes["db.sqlite.rolled_back"]?.toSpanAttribute() == .bool(true))
+        #expect(span.status == nil)
+
+        // Without a bootstrapped tracer, SQLiteTracing.observer() uses the no-op tracer.
+        try await withServerDatabase(observer: SQLiteTracing.observer()) { database in
+            try await exercise(database)
+        }
+    }
     #endif
 
     #if Logging

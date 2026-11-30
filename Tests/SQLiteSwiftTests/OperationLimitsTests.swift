@@ -23,7 +23,7 @@ private func itemCount(_ database: SQLiteDatabase, name: String) async throws ->
     }
 }
 
-@Suite("Operation limits: deadlines and instruction budgets")
+@Suite("Operation limits: deadlines and instruction budgets", .tags(.limits, .concurrency), .timeLimit(.minutes(2)))
 struct OperationLimitsTests {
     @Test("An instruction budget stops a long read with instructionLimitExceeded")
     func instructionBudgetRead() async throws {
@@ -146,7 +146,7 @@ struct OperationLimitsTests {
                     (tx) throws(SQLiteError) in try tx.scalar(longQuery)
                 }
             }
-            try await Task.sleep(for: .milliseconds(100))
+            #expect(await eventually { database.readerPool?.inUse == 1 })  // the query runs
             task.cancel()
             let result = await task.result
             guard case .failure(let error) = result else { Issue.record("the query finished"); return }

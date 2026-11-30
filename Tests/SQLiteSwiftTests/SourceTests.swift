@@ -41,7 +41,7 @@ func openSource(
     return try await SQLiteSource.open(configuration)
 }
 
-@Suite("Read-only sources")
+@Suite("Read-only sources", .tags(.source), .timeLimit(.minutes(2)))
 struct SourceTests {
     @Test("An immutable source reads related tables in one transaction and touches only its file")
     func immutableAcquisition() async throws {
@@ -239,7 +239,7 @@ struct SourceTests {
     }
 }
 
-@Suite("Confinement")
+@Suite("Confinement", .tags(.source), .timeLimit(.minutes(2)))
 struct ConfinementTests {
     /// Runs one statement on a confined source and returns its error.
     private func refusal(

@@ -5,7 +5,7 @@ import Foundation
 import SQLiteSwiftTesting
 import Testing
 
-@Suite("Migration checksums")
+@Suite("Migration checksums", .timeLimit(.minutes(2)))
 struct MigrationChecksumTests {
     let v1 = SQLiteMigration(version: 1, name: "items", sql: "CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT);")
     let v2 = SQLiteMigration(version: 2, name: "index", sql: "CREATE INDEX items_name ON items(name);")

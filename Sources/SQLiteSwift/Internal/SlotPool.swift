@@ -31,6 +31,11 @@ final class SQLiteSlotPool: Sendable {
         state.withLock { $0.capacity - $0.free.count }
     }
 
+    /// The number of callers waiting for a slot (for tests and diagnostics).
+    var waiting: Int {
+        state.withLock { $0.waiters.count }
+    }
+
     func acquire() async throws(SQLiteError) -> Int {
         try await acquireResult().get()
     }
@@ -147,6 +152,7 @@ final class SQLiteSlotPool: Sendable {
         }
     }
 
+    /// Whether ``drain()`` has started.
     var isClosed: Bool {
         state.withLock { $0.closed }
     }
