@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.5.1 — 2026-11-30
+
+Documentation and tests, from a full audit of 1.5.0. Nothing in the public API or
+its behavior changes; upgrading from 1.5.0 needs no code change. Every public
+declaration is now documented and the docs build enforces it, `SQLiteSwiftTesting`
+has its own DocC catalog, the README and the catalog show diagrams of the
+architecture, commit outcomes and sealing, and the tests wait on observable state
+instead of fixed sleeps, with time limits, tags and coverage of the remaining API.
+The developer kit moves to 0.7.0 with a recipe for sealed sources.
 
 ### Documentation
 
