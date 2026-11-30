@@ -1,6 +1,6 @@
 # Swift-SQLite roadmap
 
-Status: updated 29 November 2026. **1.0.0** (stable API, model layer, public polish),
+Status: updated 30 November 2026. **1.0.0** (stable API, model layer, public polish),
 **1.1.0** (operating it on a server: backups, maintenance, observation hooks,
 server bridges as traits, fault injection, migration checksums), **1.2.0** (the
 model layer on the server: async live results, a resumable change stream, records
@@ -8,7 +8,8 @@ from custom SQL, `Observations`), **1.3.0** (JSON: tested SQL functions, Swift-J
 codecs, typed JSON predicates), **1.4.0** (the RFC 8785 canonical JSON codec) and
 **1.5.0** (confined read-only acquisition with `SQLiteSource` and `SQLiteConfinement`,
 a rollback-store profile and durable sealed copies, for Content Collections) are
-released. Next: the remaining opt-in profiles, by consumer demand.
+released; **1.5.1** adds complete API documentation, diagrams and stricter tests.
+Next: the remaining opt-in profiles, by consumer demand.
 Original proposal: 12 November 2026. It extends the 0.1.0 scope (ADR-0004 phase C
 requirements from MCP-Server) with what we learned from the Content Collections
 compatibility brief of 12 November 2026. Versions are targets, not commitments.
@@ -75,6 +76,7 @@ force a break lands first.
 | 1.3.0 | JSON: SQLite's JSON functions tested on every platform, Swift-JSON codecs for records (trait `SwiftJSON`), typed JSON predicates with index-friendly paths | released (tag `1.3.0`) |
 | 1.4.0 | Canonical JSON: `.canonicalJSON` stores RFC 8785 bytes as a BLOB for hashes and signatures (trait `SwiftJSON`, on Swift-JSON 1.10.0) | released (tag `1.4.0`) |
 | 1.5.0 | Confined read-only acquisition for Content Collections: `SQLiteSource` (live WAL and immutable modes, one snapshot for several queries, finite defaults), `SQLiteConfinement` (default-deny), the rollback-store profile, and durable `vacuum(into:)`/`backup(to:)` copies with read-only integrity checks | released (tag `1.5.0`); Content's Blog fixture qualified candidate `c6137b9` on macOS and Linux ARM64 (exact 781-byte HTML) |
+| 1.5.1 | Documentation and test audit: a doc comment on every public declaration (enforced by the docs build), a DocC catalog for `SQLiteSwiftTesting`, diagrams in the README and DocC, barriers instead of sleeps, time limits and tags in the tests | released (tag `1.5.1`) |
 | Later | Image profile and lock file, scheduled when a consumer needs them | by demand |
 | Later | One isolated engine everywhere, gated by a probe; the modern-Swift watch list | probe first |
 

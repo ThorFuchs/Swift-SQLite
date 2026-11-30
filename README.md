@@ -24,7 +24,7 @@ connections, transactions, migrations and the hard edges.
   tests.
 - **Developer kit** for coding agents: a `swift-sqlite` skill with compiled recipes.
 
-> **Status:** stable since 1.0.0; the current release is 1.5.0. Only a major release
+> **Status:** stable since 1.0.0; the current release is 1.5.1. Only a major release
 > may break source compatibility.
 
 ```swift
