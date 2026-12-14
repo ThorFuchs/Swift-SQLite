@@ -262,7 +262,7 @@ func measure(_ engine: String, db: OpaquePointer, setup: Duration, baseBytes: In
         engine: engine, setupSeconds: seconds(setup), fileBytes: fileSize(db) - baseBytes,
         p50Milliseconds: percentile(durations, 0.5), p95Milliseconds: percentile(durations, 0.95),
         recallAt10: Double(hits) / Double(queryCount * k))
-    print(String(format: "%-34@ setup %7.2f s  +%8.1f MiB  p50 %8.2f ms  p95 %8.2f ms  recall@%d %.3f",
+    print(String(format: "%-42@ setup %7.2f s  +%8.1f MiB  p50 %8.2f ms  p95 %8.2f ms  recall@%d %.3f",
                  engine as NSString, result.setupSeconds, Double(result.fileBytes) / 1_048_576,
                  result.p50Milliseconds, result.p95Milliseconds, k, result.recallAt10))
     return result
@@ -307,8 +307,37 @@ do {
         while s.step() { ids.append(s.int64(0)) }
         return ids
     })
+    // int8, scaled for unit vectors, brute force.
     before = fileSize(db)
-    _ = before
+    var start8 = clock.now
+    exec(db, "CREATE VIRTUAL TABLE vec_docs_i8 USING vec0(embedding int8[\(dimension)] distance_metric=cosine)")
+    exec(db, "INSERT INTO vec_docs_i8 (rowid, embedding) SELECT id, vec_quantize_int8(emb, 'unit') FROM docs")
+    var setup8 = clock.now - start8
+    let s8 = Statement(db, "SELECT rowid FROM vec_docs_i8 WHERE embedding MATCH vec_quantize_int8(?1, 'unit') AND k = \(k) ORDER BY distance")
+    results.append(measure("sqlite-vec vec0 int8", db: db, setup: setup8, baseBytes: before) { i in
+        s8.reset(); s8.bind(1, queries[i])
+        var ids: [Int64] = []
+        while s8.step() { ids.append(s8.int64(0)) }
+        return ids
+    })
+    // Binary quantization with a float32 rescore of the 10·k best (the pattern sqlite-vec documents).
+    before = fileSize(db)
+    start8 = clock.now
+    exec(db, "CREATE VIRTUAL TABLE vec_docs_bit USING vec0(embedding bit[\(dimension)])")
+    exec(db, "INSERT INTO vec_docs_bit (rowid, embedding) SELECT id, vec_quantize_binary(emb) FROM docs")
+    setup8 = clock.now - start8
+    let sb = Statement(db, """
+        WITH candidates AS (
+          SELECT rowid FROM vec_docs_bit WHERE embedding MATCH vec_quantize_binary(?1) AND k = \(10 * k))
+        SELECT docs.id FROM candidates JOIN docs ON docs.id = candidates.rowid
+        ORDER BY vec_distance_cosine(docs.emb, ?1), docs.id LIMIT \(k)
+        """)
+    results.append(measure("sqlite-vec bit + float32 rescore", db: db, setup: setup8, baseBytes: before) { i in
+        sb.reset(); sb.bind(1, queries[i])
+        var ids: [Int64] = []
+        while sb.step() { ids.append(sb.int64(0)) }
+        return ids
+    })
 }
 
 // 3. SQLite-Vector on the base table: exact full scan, then quantized scans.
