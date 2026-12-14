@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0 — unreleased
+## 1.6.0 — 2026-12-14
 
 The image profile, for Content Collections 1.2 (SQLite files as a content format,
 read from bytes it has already bounded and hashed). Purely additive: existing code,
