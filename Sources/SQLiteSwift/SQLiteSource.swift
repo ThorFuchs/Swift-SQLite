@@ -15,13 +15,15 @@ import Glibc
 import Musl
 #endif
 
-/// How an ``SQLiteSource`` opens its file.
+/// How an ``SQLiteSource`` opens its database: a file (``live`` or ``immutable``) or
+/// bytes in memory (``image``).
 ///
 /// A struct rather than an enum, so modes can be added in minor releases.
 public struct SQLiteSourceMode: Sendable, Hashable, CustomStringConvertible {
     enum Kind: Sendable, Hashable {
         case live
         case immutable
+        case image
     }
     let kind: Kind
 
@@ -45,10 +47,21 @@ public struct SQLiteSourceMode: Sendable, Hashable, CustomStringConvertible {
     /// ``live`` for files that may change.
     public static let immutable = SQLiteSourceMode(kind: .immutable)
 
+    /// A complete database in memory, from an ``SQLiteImage``, opened read-only with
+    /// `sqlite3_deserialize`. Create the configuration with
+    /// ``SQLiteSourceConfiguration/init(image:)``.
+    ///
+    /// The source touches no file at all: no database file, no sidecar, no
+    /// temporary file. Like ``immutable``, the image must be in rollback mode; a WAL
+    /// header is refused with ``SQLiteError/Code/settingMismatch`` when the image is
+    /// created. SQLite never writes, resizes or frees the image's bytes.
+    public static let image = SQLiteSourceMode(kind: .image)
+
     public var description: String {
         switch kind {
         case .live: "live"
         case .immutable: "immutable"
+        case .image: "image"
         }
     }
 }
@@ -61,8 +74,12 @@ public struct SQLiteSourceMode: Sendable, Hashable, CustomStringConvertible {
 public struct SQLiteSourceConfiguration: Sendable, Hashable {
     /// The database file. It must exist; a source never creates a file. The file
     /// itself must not be a symbolic link (`SQLITE_OPEN_NOFOLLOW`); directories in
-    /// the path are resolved first.
+    /// the path are resolved first. Empty for an ``SQLiteSourceMode/image`` source.
     public var path: String
+    /// The bytes an ``SQLiteSourceMode/image`` source reads; `nil` for a file. The
+    /// mode and this property go together: ``SQLiteSource/open(_:)`` refuses an image
+    /// mode without an image and a file mode with one.
+    public var image: SQLiteImage?
     /// Whether the file may change while it is open.
     public var mode: SQLiteSourceMode
     /// What SQL may do on the source's connection. Default
@@ -91,15 +108,21 @@ public struct SQLiteSourceConfiguration: Sendable, Hashable {
         self.limits = SQLiteLimits()
         self.busyTimeout = .seconds(5)
         self.fileIdentity = nil
+        self.image = nil
+    }
+
+    /// A source that reads `image` from memory, in ``SQLiteSourceMode/image`` mode,
+    /// with the defaults described on each property.
+    ///
+    /// - Parameter image: The database bytes. The source keeps the image alive until
+    ///   it is closed.
+    public init(image: SQLiteImage) {
+        self.init(path: "", mode: .image)
+        self.image = image
     }
 
     func validate() throws(SQLiteError) {
-        guard !path.isEmpty, !path.utf8.contains(0) else {
-            throw .invalidConfiguration("the source path must be non-empty and contain no NUL")
-        }
-        guard path != ":memory:", !path.hasPrefix("file:") else {
-            throw .invalidConfiguration("a source needs a file path, not a special filename or URI")
-        }
+        try validateOrigin()
         try limits.validate()
         try confinement.validate()
         try fileIdentity?.validate()
@@ -113,6 +136,27 @@ public struct SQLiteSourceConfiguration: Sendable, Hashable {
         }
     }
 
+    private func validateOrigin() throws(SQLiteError) {
+        if mode == .image {
+            guard image != nil else {
+                throw .invalidConfiguration("an image source needs an image; use init(image:)")
+            }
+            guard path.isEmpty else {
+                throw .invalidConfiguration("an image source reads no file; leave path empty")
+            }
+            return
+        }
+        guard image == nil else {
+            throw .invalidConfiguration("a \(mode) source reads a file; use mode .image for an image")
+        }
+        guard !path.isEmpty, !path.utf8.contains(0) else {
+            throw .invalidConfiguration("the source path must be non-empty and contain no NUL")
+        }
+        guard path != ":memory:", !path.hasPrefix("file:") else {
+            throw .invalidConfiguration("a source needs a file path, not a special filename or URI")
+        }
+    }
+
     static func validateFinite(_ limits: SQLiteOperationLimits) throws(SQLiteError) {
         try limits.validate()
         guard limits.timeout != nil, limits.maxInstructions != nil else {
@@ -122,7 +166,8 @@ public struct SQLiteSourceConfiguration: Sendable, Hashable {
 
     /// The connection settings the shared connection code expects.
     var connectionConfiguration: SQLiteConfiguration {
-        var configuration = SQLiteConfiguration.singleConnection(path: path)
+        var configuration = mode == .image
+            ? SQLiteConfiguration.inMemory() : SQLiteConfiguration.singleConnection(path: path)
         configuration.limits = limits
         configuration.operationLimits = operationLimits
         configuration.busyTimeout = busyTimeout
@@ -160,6 +205,7 @@ public struct SQLiteSourceConfiguration: Sendable, Hashable {
 /// - ``SQLiteSourceMode/live``: the database file with shared locks and, for a WAL
 ///   database, its `-wal` and `-shm` files. SQLite may create a missing `-shm` file
 ///   when the directory is writable; it never writes the database or the WAL.
+/// - ``SQLiteSourceMode/image``: no file; SQLite reads the ``SQLiteImage``'s bytes.
 /// - Temporary data (sorting, large intermediate results) stays in memory
 ///   (`temp_store=MEMORY`).
 public final class SQLiteSource: Sendable {
@@ -187,9 +233,11 @@ public final class SQLiteSource: Sendable {
     /// file or a symbolic link, ``SQLiteError/Code/corrupt`` for a file that isn't a
     /// database, ``SQLiteError/Code/settingMismatch`` for a WAL file opened
     /// ``SQLiteSourceMode/immutable`` or a setting that didn't take effect, and
-    /// ``SQLiteError/Code/fileIdentityMismatch`` for the wrong file.
+    /// ``SQLiteError/Code/fileIdentityMismatch`` for the wrong file. An
+    /// ``SQLiteSourceMode/image`` source fails the same way for an image whose schema
+    /// can't be read (``SQLiteError/Code/corrupt``) or that carries the wrong identity.
     ///
-    /// - Parameter configuration: The file, the mode, the confinement and the limits.
+    /// - Parameter configuration: The file or image, the mode, the confinement and the limits.
     /// - Returns: The open source. Call ``close()`` when you are done with it.
     /// - Throws: The codes above, and ``SQLiteError/Code/invalidConfiguration`` for an
     ///   unusable configuration.
@@ -203,12 +251,17 @@ public final class SQLiteSource: Sendable {
             maxInstructions: configuration.operationLimits.maxInstructions)
         do throws(SQLiteError) {
             try await connection.run(token: token) { (core) throws(SQLiteError) in
-                let path = try resolveSourcePath(configuration.path)
-                core.resolvedPath = path
-                let admitted = try admitRegularFile(path, requireRollbackHeader: configuration.mode == .immutable)
-                try core.open()
-                // The file SQLite opened must be the one admitted, not a replacement.
-                try checkSameFile(path, as: admitted)
+                if let image = configuration.image {
+                    try core.open()
+                    try core.deserialize(image)
+                } else {
+                    let path = try resolveSourcePath(configuration.path)
+                    core.resolvedPath = path
+                    let admitted = try admitRegularFile(path, requireRollbackHeader: configuration.mode == .immutable)
+                    try core.open()
+                    // The file SQLite opened must be the one admitted, not a replacement.
+                    try checkSameFile(path, as: admitted)
+                }
                 try core.configureSource(configuration.confinement)
                 // Reads the schema once, so an unusable WAL or a non-database file
                 // fails here rather than at the first query.
@@ -369,6 +422,22 @@ public final class SQLiteSource: Sendable {
     // MARK: Diagnostics (internal; used by tests)
 
     var workerExited: Bool { connection.worker.hasExited }
+
+    /// Lifts `query_only` and the authorizer, tries to create a table, restores both
+    /// and returns the primary result code of the attempt.
+    func unconfinedWriteResult() async throws(SQLiteError) -> Int32 {
+        let slot = try await pool.acquire()
+        defer { pool.release(slot) }
+        return try await connection.run { (core) throws(SQLiteError) -> Int32 in
+            let db = try core.handle()
+            try core.execInternal("PRAGMA query_only = OFF")
+            core.internalStatement = true
+            let rc = sqlite3_exec(db, "CREATE TABLE intruder (x)", nil, nil, nil) & 0xFF
+            core.internalStatement = false
+            try core.execInternal("PRAGMA query_only = ON")
+            return rc
+        }
+    }
 }
 
 /// Resolves the directories in `path` (`realpath`), keeping the last component as
@@ -524,11 +593,14 @@ extension SQLiteConnectionCore {
         try execInternal("PRAGMA query_only = ON")
         try execInternal("PRAGMA trusted_schema = OFF")
         try execInternal("PRAGMA temp_store = MEMORY")
-        try execInternal("PRAGMA mmap_size = 0")
+        // An image has no file to map: SQLite serves its pages from the buffer and
+        // reports no mmap_size at all.
+        let mapsFile = role != .source(.image)
+        if mapsFile { try execInternal("PRAGMA mmap_size = 0") }
         try verifyPragma("query_only", expected: .integer(1))
         try verifyPragma("trusted_schema", expected: .integer(0))
         try verifyPragma("temp_store", expected: .integer(2))
-        try verifyPragma("mmap_size", expected: .integer(0))
+        if mapsFile { try verifyPragma("mmap_size", expected: .integer(0)) }
         for limit in confinement.engineLimits.entries {
             sqlite3_limit(db, limit.id, Int32(limit.value))
             let effective = Int(sqlite3_limit(db, limit.id, -1))
@@ -536,6 +608,26 @@ extension SQLiteConnectionCore {
                 throw .settingMismatch(setting: "limit.\(limit.name)", expected: String(limit.value), actual: String(effective))
             }
         }
+    }
+
+    /// Replaces the empty in-memory `main` database of a freshly opened image source
+    /// with `image`, read-only, and keeps the image alive until the connection is
+    /// closed. SQLite never writes, resizes or frees the bytes.
+    func deserialize(_ image: SQLiteImage) throws(SQLiteError) {
+        let db = try handle()
+        // Apple's and the vendored SQLite include deserialize; a build without it
+        // fails here with a typed error rather than later.
+        guard sqlite3_compileoption_used("OMIT_DESERIALIZE") == 0 else {
+            throw .invalidConfiguration("this SQLite was built without sqlite3_deserialize (SQLITE_OMIT_DESERIALIZE)")
+        }
+        retainedImage = image
+        // sqlite3_deserialize attaches the image internally; the authorizer permits it.
+        internalStatement = true
+        defer { internalStatement = false }
+        let rc = sqlite3_deserialize(
+            db, "main", image.baseAddress, Int64(image.count), Int64(image.count),
+            UInt32(SQLITE_DESERIALIZE_READONLY))
+        guard rc == SQLITE_OK else { throw error(rc) }
     }
 
     /// Compares the file with an identity without writing anything.

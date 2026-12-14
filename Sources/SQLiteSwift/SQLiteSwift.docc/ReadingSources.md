@@ -4,7 +4,7 @@ Acquire data from a database another program produced, read-only and confined.
 
 ## Overview
 
-``SQLiteSource`` opens a file on its own: no writer, no migrations, no file
+``SQLiteSource`` opens a file, or a database held in memory as bytes, on its own: no writer, no migrations, no file
 creation, no journal-mode change. Several queries in one
 ``SQLiteSource/read(limits:_:)`` see the same snapshot, so related tables are read
 consistently.
@@ -34,8 +34,10 @@ and choosing the order of results, stays with your code.
 - ``SQLiteSourceMode/live``: a database another connection may still write, in WAL
   or rollback mode. A WAL database needs its `-wal` and `-shm` files; when they
   can't be used, the open fails instead of falling back.
+- ``SQLiteSourceMode/image``: a complete database you already hold as bytes, in an
+  ``SQLiteImage``. See below.
 
-In both modes the path must name a regular file. A symbolic link, directory,
+In the file modes the path must name a regular file. A symbolic link, directory,
 FIFO, socket or device is refused with ``SQLiteError/Code/cantOpen`` before SQLite
 opens it; the file is opened without blocking and checked on its descriptor, and
 the open fails if the path names a different file once SQLite has opened it.
@@ -67,6 +69,40 @@ Naming, publishing and replacing artifacts stays with your application. The chec
 that the destination doesn't exist yet is not an atomic, exclusive create: write
 copies into a private, uniquely named staging directory that no other process
 writes, then publish from there.
+
+### Read a database from bytes
+
+When the database arrives as bytes, for example a file your pipeline has already
+read with a size limit and hashed, or a download, open it as an image instead of
+writing it to disk:
+
+```swift
+let image = try SQLiteImage(bytes: bytes)        // copies once, checks the header
+var configuration = SQLiteSourceConfiguration(image: image)
+configuration.confinement.tables = .only(["posts"])
+configuration.fileIdentity = expectedIdentity     // optional: the right kind of file
+let source = try await SQLiteSource.open(configuration)
+guard try await source.quickCheck().isIntact else { … }   // optional: intact pages
+let posts = try await source.read { tx throws(SQLiteError) in
+    try tx.queryRaw("SELECT id, title, body FROM posts ORDER BY id", [])
+}
+await source.close()
+```
+
+``SQLiteImage`` checks the 100-byte header before SQLite sees the bytes: the magic
+string, the page size, a length that is a whole number of pages and at least the
+size the header records. A database in WAL mode is refused with
+``SQLiteError/Code/settingMismatch``, because committed data may still be in its
+`-wal` file; checkpoint it or seal a copy with
+``SQLiteDatabase/vacuum(into:limits:)`` first.
+
+The image owns its buffer. SQLite opens it with `sqlite3_deserialize` and
+`SQLITE_DESERIALIZE_READONLY`, never writes, resizes or frees it, and every source
+on the image keeps it alive until it is closed, so several sources can share one
+image without copying it again. Below the confinement and `query_only`, a write
+fails in SQLite's in-memory file layer with ``SQLiteResultCode/readOnly``. An image
+source touches no file at all, and the same confinement, limits and checks apply as
+for files.
 
 ### Confine what SQL may do
 
