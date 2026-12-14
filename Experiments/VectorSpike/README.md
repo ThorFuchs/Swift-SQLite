@@ -25,9 +25,10 @@ a text body per document. For each engine: setup time, extra file size, query
 latency p50/p95 and recall@10 against an exact scan in Swift. Then a hybrid query:
 FTS5 `bm25` and vector KNN fused by reciprocal rank fusion in one statement.
 
-Engines: a Swift SQL function (`swift_cosine`, works on any SQLite), sqlite-vec
-`vec0` float32 (brute force), SQLite-Vector full scan float32 and quantized scans
-(int8, TurboQuant 4 bit).
+Engines: a Swift SQL function (`swift_cosine`, works on any SQLite); sqlite-vec
+`vec0` float32, int8 and binary with a float32 rescore of the best 10·k (all brute
+force); SQLite-Vector full scan float32 and quantized scans (int8, TurboQuant 4 bit).
+Results of the runs are in `Results/`.
 
 ```sh
 cd Experiments/VectorSpike

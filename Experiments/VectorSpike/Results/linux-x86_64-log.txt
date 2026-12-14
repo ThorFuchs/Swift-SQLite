@@ -1,0 +1,70 @@
+VectorSpike: n=10000 dim=384 queries=100 k=10
+SQLite 3.54.1, sqlite-vec v0.1.9, SQLite-Vector 1.2.0
+Exact Swift scan (ground truth): 1.44 ms per query
+Base table + FTS5: 0.08 s, 20.0 MiB
+Swift function (exact scan) setup    0.00 s  +     0.0 MiB  p50     4.81 ms  p95     5.02 ms  recall@10 1.000
+sqlite-vec vec0 float32 setup    0.10 s  +    15.3 MiB  p50     6.02 ms  p95     6.19 ms  recall@10 1.000
+sqlite-vec vec0 int8 setup    0.06 s  +     4.0 MiB  p50     5.11 ms  p95     5.36 ms  recall@10 0.894
+sqlite-vec bit + float32 rescore setup    0.04 s  +     0.7 MiB  p50     1.05 ms  p95     1.10 ms  recall@10 0.937
+SQLite-Vector full scan float32 setup    0.00 s  +     0.0 MiB  p50     4.78 ms  p95     4.97 ms  recall@10 1.000
+SQLite-Vector quantized int8 setup    0.04 s  +     3.7 MiB  p50     0.40 ms  p95     0.46 ms  recall@10 0.989
+SQLite-Vector quantized TurboQuant 4 bit setup    0.06 s  +     0.0 MiB  p50     0.83 ms  p95     0.88 ms  recall@10 0.898
+Hybrid FTS5 + sqlite-vec p50     6.44 ms  p95     6.61 ms  same-topic@10 1.000
+Hybrid FTS5 + SQLite-Vector 4 bit p50     1.05 ms  p95     1.11 ms  same-topic@10 1.000
+
+VectorSpike: n=10000 dim=768 queries=100 k=10
+SQLite 3.54.1, sqlite-vec v0.1.9, SQLite-Vector 1.2.0
+Exact Swift scan (ground truth): 2.32 ms per query
+Base table + FTS5: 0.13 s, 39.6 MiB
+Swift function (exact scan) setup    0.00 s  +     0.0 MiB  p50     7.17 ms  p95     7.41 ms  recall@10 1.000
+sqlite-vec vec0 float32 setup    0.45 s  +    30.3 MiB  p50    10.96 ms  p95    11.60 ms  recall@10 1.000
+sqlite-vec vec0 int8 setup    0.08 s  +     7.7 MiB  p50     9.89 ms  p95    10.42 ms  recall@10 0.862
+sqlite-vec bit + float32 rescore setup    0.05 s  +     1.2 MiB  p50     1.13 ms  p95     1.18 ms  recall@10 0.970
+SQLite-Vector full scan float32 setup    0.00 s  +     0.0 MiB  p50     7.21 ms  p95     7.44 ms  recall@10 1.000
+SQLite-Vector quantized int8 setup    0.07 s  +     7.4 MiB  p50     0.62 ms  p95     0.68 ms  recall@10 0.983
+SQLite-Vector quantized TurboQuant 4 bit setup    0.11 s  +     0.0 MiB  p50     1.67 ms  p95     1.73 ms  recall@10 0.904
+Hybrid FTS5 + sqlite-vec p50    10.02 ms  p95    10.42 ms  same-topic@10 1.000
+Hybrid FTS5 + SQLite-Vector 4 bit p50     1.85 ms  p95     1.91 ms  same-topic@10 1.000
+
+VectorSpike: n=100000 dim=384 queries=100 k=10
+SQLite 3.54.1, sqlite-vec v0.1.9, SQLite-Vector 1.2.0
+Exact Swift scan (ground truth): 23.97 ms per query
+Base table + FTS5: 0.79 s, 200.6 MiB
+Swift function (exact scan) setup    0.00 s  +     0.0 MiB  p50    54.64 ms  p95    56.80 ms  recall@10 1.000
+sqlite-vec vec0 float32 setup    0.98 s  +   148.8 MiB  p50    54.62 ms  p95    56.35 ms  recall@10 1.000
+sqlite-vec vec0 int8 setup    0.49 s  +    39.0 MiB  p50    51.60 ms  p95    54.00 ms  recall@10 0.855
+sqlite-vec bit + float32 rescore setup    0.34 s  +     6.8 MiB  p50     8.40 ms  p95     8.61 ms  recall@10 0.600
+SQLite-Vector full scan float32 setup    0.00 s  +     0.0 MiB  p50    47.42 ms  p95    49.76 ms  recall@10 1.000
+SQLite-Vector quantized int8 setup    0.35 s  +    37.4 MiB  p50     3.19 ms  p95     3.46 ms  recall@10 0.971
+SQLite-Vector quantized TurboQuant 4 bit setup    0.56 s  +     0.0 MiB  p50     7.10 ms  p95     7.53 ms  recall@10 0.863
+Hybrid FTS5 + sqlite-vec p50    54.89 ms  p95    63.52 ms  same-topic@10 1.000
+Hybrid FTS5 + SQLite-Vector 4 bit p50     8.15 ms  p95     8.68 ms  same-topic@10 1.000
+
+VectorSpike: n=100000 dim=768 queries=100 k=10
+SQLite 3.54.1, sqlite-vec v0.1.9, SQLite-Vector 1.2.0
+Exact Swift scan (ground truth): 31.77 ms per query
+Base table + FTS5: 1.39 s, 396.4 MiB
+Swift function (exact scan) setup    0.00 s  +     0.0 MiB  p50    88.10 ms  p95    91.22 ms  recall@10 1.000
+sqlite-vec vec0 float32 setup    4.27 s  +   296.0 MiB  p50   113.15 ms  p95   152.79 ms  recall@10 1.000
+sqlite-vec vec0 int8 setup    0.81 s  +    75.7 MiB  p50   105.84 ms  p95   108.23 ms  recall@10 0.803
+sqlite-vec bit + float32 rescore setup    0.47 s  +    11.4 MiB  p50     9.75 ms  p95    10.02 ms  recall@10 0.579
+SQLite-Vector full scan float32 setup    0.00 s  +     0.0 MiB  p50   104.46 ms  p95   106.21 ms  recall@10 1.000
+SQLite-Vector quantized int8 setup    0.66 s  +    74.1 MiB  p50     5.99 ms  p95     7.00 ms  recall@10 0.968
+SQLite-Vector quantized TurboQuant 4 bit setup    1.18 s  +     0.0 MiB  p50    14.81 ms  p95    15.65 ms  recall@10 0.867
+Hybrid FTS5 + sqlite-vec p50   151.48 ms  p95   156.95 ms  same-topic@10 1.000
+Hybrid FTS5 + SQLite-Vector 4 bit p50    16.18 ms  p95    17.02 ms  same-topic@10 1.000
+
+VectorSpike: n=1000000 dim=384 queries=50 k=10
+SQLite 3.54.1, sqlite-vec v0.1.9, SQLite-Vector 1.2.0
+Exact Swift scan (ground truth): 268.22 ms per query
+Base table + FTS5: 10.13 s, 2002.2 MiB
+Swift function (exact scan) setup    0.00 s  +     0.0 MiB  p50   544.11 ms  p95   553.68 ms  recall@10 1.000
+sqlite-vec vec0 float32 setup   11.56 s  +  1488.2 MiB  p50   610.48 ms  p95   629.22 ms  recall@10 1.000
+sqlite-vec vec0 int8 setup    5.59 s  +   389.1 MiB  p50   519.58 ms  p95   532.18 ms  recall@10 0.826
+sqlite-vec bit + float32 rescore setup    3.61 s  +    68.6 MiB  p50    84.99 ms  p95    88.98 ms  recall@10 0.380
+SQLite-Vector full scan float32 setup    0.00 s  +     0.0 MiB  p50   489.04 ms  p95   563.03 ms  recall@10 1.000
+SQLite-Vector quantized int8 setup    3.47 s  +   374.2 MiB  p50    52.09 ms  p95    64.34 ms  recall@10 0.950
+SQLite-Vector quantized TurboQuant 4 bit setup    5.61 s  +     0.0 MiB  p50    74.03 ms  p95    78.54 ms  recall@10 0.812
+Hybrid FTS5 + sqlite-vec p50   636.02 ms  p95   655.18 ms  same-topic@10 1.000
+Hybrid FTS5 + SQLite-Vector 4 bit p50    85.82 ms  p95    89.98 ms  same-topic@10 1.000
+
