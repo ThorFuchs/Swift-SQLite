@@ -9,6 +9,8 @@ codecs, typed JSON predicates), **1.4.0** (the RFC 8785 canonical JSON codec) an
 **1.5.0** (confined read-only acquisition with `SQLiteSource` and `SQLiteConfinement`,
 a rollback-store profile and durable sealed copies, for Content Collections) are
 released; **1.5.1** adds complete API documentation, diagrams and stricter tests.
+**1.6.0** (in preparation) adds the image profile: a read-only source from bytes in
+memory, for Content Collections' optional `ContentCollectionsSQLite` product.
 Next: the remaining opt-in profiles, by consumer demand.
 Original proposal: 12 November 2026. It extends the 0.1.0 scope (ADR-0004 phase C
 requirements from MCP-Server) with what we learned from the Content Collections
@@ -77,7 +79,8 @@ force a break lands first.
 | 1.4.0 | Canonical JSON: `.canonicalJSON` stores RFC 8785 bytes as a BLOB for hashes and signatures (trait `SwiftJSON`, on Swift-JSON 1.10.0) | released (tag `1.4.0`) |
 | 1.5.0 | Confined read-only acquisition for Content Collections: `SQLiteSource` (live WAL and immutable modes, one snapshot for several queries, finite defaults), `SQLiteConfinement` (default-deny), the rollback-store profile, and durable `vacuum(into:)`/`backup(to:)` copies with read-only integrity checks | released (tag `1.5.0`); Content's Blog fixture qualified candidate `c6137b9` on macOS and Linux ARM64 (exact 781-byte HTML) |
 | 1.5.1 | Documentation and test audit: a doc comment on every public declaration (enforced by the docs build), a DocC catalog for `SQLiteSwiftTesting`, diagrams in the README and DocC, barriers instead of sleeps, time limits and tags in the tests | released (tag `1.5.1`) |
-| Later | Image profile and lock file, scheduled when a consumer needs them | by demand |
+| 1.6.0 | Image profile for Content Collections (CC 1.2, SQLite files as a content format): `SQLiteImage` and `SQLiteSourceMode.image`, a read-only source from bytes via `sqlite3_deserialize(READONLY)` with an image-owned buffer, header and WAL checks, the same confinement, limits, file identity and integrity checks as file sources. CI runs platform-independent work on Linux only | in preparation |
+| Later | Lock file, scheduled when a consumer needs it | by demand |
 | Later | One isolated engine everywhere, gated by a probe; the modern-Swift watch list | probe first |
 
 ## Phases
@@ -338,9 +341,12 @@ There is no model-layer or ORM dependency.
 
 Scheduled when a consumer needs them; the 1.5.0 items above came out of this list.
 
-1. **Image profile.** `SQLiteImage.open(bytes:)`, when the packaged-content consumer
-   requires it. It offers the same confined read interface as `SQLiteSource`. To
-   qualify:
+1. **Image profile — 1.6.0.** Content Collections 1.2 reads SQLite files as a
+   content format from bytes it has already bounded and hashed. Delivered as
+   `SQLiteImage(bytes:maxBytes:)` plus `SQLiteSourceConfiguration(image:)`, so an
+   image source *is* an `SQLiteSource` with the same confined read interface. The
+   image owns its buffer for as long as any source uses it; SQLite never frees it.
+   The qualification list as planned:
    - bounded admission (a maximum size before anything is copied);
    - `sqlite3_deserialize` with `SQLITE_DESERIALIZE_READONLY` on a fresh private
      connection;

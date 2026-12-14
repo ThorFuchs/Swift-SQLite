@@ -1,10 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
+# Apple platforms only. Platform-independent work (trait modules, the SE-0461 run,
+# sanitizers, API-breakage check, documentation, developer kit) runs on Linux in
+# linux.yml; macOS runs what differs on Apple platforms: the build and tests against
+# the system SQLite and the iOS builds. The self-hosted Mac is the scarce runner, so
+# its tests and Thread Sanitizer run on main, weekly and on demand; pull requests
+# get its builds only.
 name: Native CI
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Weekly full macOS run (tests and Thread Sanitizer on the self-hosted Mac).
+    - cron: "41 4 * * 1"
 permissions:
   contents: read
 concurrency:
@@ -21,9 +30,12 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
+    # The check name stays as branch protection requires it; on pull requests the job
+    # builds for macOS and iOS only, and tests, TSan and docs run elsewhere (see top).
     runs-on: [self-hosted, macOS, ARM64, macos-27]
     timeout-minutes: 45
     env:
+      FULL_RUN: ${{ github.event_name != 'pull_request' }}
       DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
       # Use Xcode's own toolchain even if the runner's environment selects another one.
       TOOLCHAINS: com.apple.dt.toolchain.XcodeDefault
@@ -33,8 +45,6 @@ jobs:
           persist-credentials: false
           # Removes untracked files, including a previous run's .build, before checkout.
           clean: true
-          # Tags are needed for the API-breakage check.
-          fetch-depth: 0
       - name: Toolchain
         run: |
           xcodebuild -version
@@ -47,12 +57,12 @@ jobs:
         run: |
           xcrun swift build --build-tests
           xcrun swift build -c release --scratch-path .build/release
-      - name: Test (macOS)
+      - name: Test (macOS, Xcode toolchain; main, weekly, on demand)
+        if: env.FULL_RUN == 'true'
         run: mkdir -p .build/ci && xcrun swift test --xunit-output .build/ci/xunit.xml
-      - name: Test with Thread Sanitizer
+      - name: Test with Thread Sanitizer (main, weekly, on demand)
+        if: env.FULL_RUN == 'true'
         run: xcrun swift test --sanitize=thread --scratch-path .build/tsan
-      - name: API breakage check against the latest tag
-        run: Scripts/check-api.sh
       - name: Cross-compile for iOS device (arm64-apple-ios18.0)
         run: |
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
@@ -63,10 +73,8 @@ jobs:
           SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
           xcrun swift build --build-tests --scratch-path .build/iossim \
             --triple arm64-apple-ios18.0-simulator --sdk "$SDK"
-      - name: Documentation (warnings are errors)
-        run: PATH="$(dirname "$(xcrun --find docc)"):$PATH" Scripts/build-docs.sh
       - name: Preserve test results
-        if: always()
+        if: always() && env.FULL_RUN == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-test-results
@@ -81,8 +89,8 @@ jobs:
 
   macos-hosted:
     # GitHub-hosted macOS with the Swift 6.4 toolchain from swift.org. It runs for every
-    # pull request, including forks, so outside contributions get macOS coverage
-    # without using the self-hosted runner.
+    # pull request, including forks: the tests against Apple's system SQLite, which
+    # is a different engine build than Linux's vendored amalgamation.
     name: macOS (GitHub-hosted) / build and test
     runs-on: macos-26
     timeout-minutes: 45
@@ -103,15 +111,7 @@ jobs:
         run: |
           swift --version
           xcodebuild -version
-      - name: Build and test
+      - name: Build and test (system SQLite)
         run: |
           swift build --build-tests
           swift test
-      - name: Build and test the trait modules (server bridges, Swift-JSON codecs)
-        run: swift test --enable-all-traits --scratch-path .build/traits --filter "SQLiteSwiftServerTests|SQLiteSwiftJSONTests"
-      - name: Test with NonisolatedNonsendingByDefault (SE-0461)
-        # Consumers may turn this Swift 6.2 upcoming feature on; the package must
-        # behave the same with it.
-        run: |
-          swift test --scratch-path .build/nonsending \
-            -Xswiftc -enable-upcoming-feature -Xswiftc NonisolatedNonsendingByDefault

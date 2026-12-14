@@ -81,6 +81,7 @@ pinned, unmodified SQLite amalgamation.
 - ``SQLiteSource``
 - ``SQLiteSourceConfiguration``
 - ``SQLiteSourceMode``
+- ``SQLiteImage``
 - ``SQLiteConfinement``
 
 ### Backups and maintenance

@@ -128,6 +128,9 @@ final class SQLiteConnectionCore: @unchecked Sendable {
     /// The path a source opens instead of the configured one, with the directories
     /// in it resolved (worker thread only).
     var resolvedPath: String?
+    /// The image an image source deserialized; kept until the handle is closed,
+    /// because SQLite reads its bytes in place.
+    var retainedImage: SQLiteImage?
     private var busyStart = ContinuousClock.now
     /// VM instructions the active job has used, in steps of the check interval.
     var instructionsUsed = 0
@@ -153,7 +156,8 @@ final class SQLiteConnectionCore: @unchecked Sendable {
         case .reader, .probe: flags |= SQLITE_OPEN_READONLY
         case .maintenance: flags |= SQLITE_OPEN_READWRITE
         case .source(let mode):
-            flags |= SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_PRIVATECACHE
+            flags |= SQLITE_OPEN_READONLY | SQLITE_OPEN_PRIVATECACHE
+            if mode != .image { flags |= SQLITE_OPEN_NOFOLLOW }
             if mode == .immutable { flags |= SQLITE_OPEN_URI }
         }
         if case .inMemory = configuration.storage {
@@ -216,6 +220,7 @@ final class SQLiteConnectionCore: @unchecked Sendable {
             sqlite3_close_v2(db)
         }
         db = nil
+        retainedImage = nil
     }
 
     // MARK: Errors

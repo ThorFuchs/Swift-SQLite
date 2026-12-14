@@ -42,6 +42,12 @@ jobs:
         run: mkdir -p .build/ci && swift test --xunit-output .build/ci/xunit.xml
       - name: Build and test the trait modules (server bridges, Swift-JSON codecs)
         run: swift test --enable-all-traits --scratch-path .build/traits --filter "SQLiteSwiftServerTests|SQLiteSwiftJSONTests"
+      - name: Test with NonisolatedNonsendingByDefault (SE-0461)
+        # Consumers may turn this Swift 6.2 upcoming feature on; the package must
+        # behave the same with it. Platform-independent, so Linux only.
+        run: |
+          swift test --scratch-path .build/nonsending \
+            -Xswiftc -enable-upcoming-feature -Xswiftc NonisolatedNonsendingByDefault
       - name: Preserve test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -50,6 +56,30 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           path: .build/ci/
+
+  api-and-docs:
+    # Platform-independent checks that ran on macOS before: the API-breakage check
+    # against the latest tag and the DocC build (warnings are errors, every public
+    # declaration documented).
+    name: Linux / API breakage and documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: swift@sha256:31d14d727f4451f25e29bac9c42563a098c39ac66415e8bad970f48038e38aca
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Tags are needed for the API-breakage check.
+          fetch-depth: 0
+      - name: Python for the doc-comment check
+        run: command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
+      - name: API breakage check against the latest tag
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          Scripts/check-api.sh
+      - name: Documentation (warnings are errors)
+        run: Scripts/build-docs.sh
 
   developer-kit:
     name: Developer kit / validate and run recipes

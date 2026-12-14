@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.6.0 — unreleased
+
+The image profile, for Content Collections 1.2 (SQLite files as a content format,
+read from bytes it has already bounded and hashed). Purely additive: existing code,
+configurations and databases behave as in 1.5.1.
+
+### Added
+
+- `SQLiteImage`: the bytes of a complete database in memory. `init(bytes:maxBytes:)`
+  and `init(copying:maxBytes:)` refuse an image larger than `maxBytes` (default
+  256 MiB, `.tooBig`) before copying, then check the 100-byte header before SQLite
+  sees it: magic string and page size (`.corrupt`, result code `notADatabase`), a
+  whole number of pages and at least the size the header records (`.corrupt`), and
+  rollback mode; a WAL database is refused with `.settingMismatch`
+  (`journal_mode`), as for immutable files. Equal when the bytes are equal.
+- `SQLiteSourceMode.image` and `SQLiteSourceConfiguration(image:)` (with the new
+  `image` property): an `SQLiteSource` on an image. SQLite opens the buffer with
+  `sqlite3_deserialize` and `SQLITE_DESERIALIZE_READONLY` on a private connection
+  and never writes, resizes or frees it; the image owns the buffer and every source
+  keeps it alive until its connection is closed, so several sources share one image
+  without another copy. The source touches no file. Confinement, `query_only`,
+  `DEFENSIVE`, finite limits, `fileIdentity`, `integrityCheck()` and `quickCheck()`
+  work as for file sources; below them, a write fails in SQLite's in-memory file
+  layer with `readOnly` (tested).
+- The DocC article "Reading a database you didn't create" has a section on images.
+
+### CI
+
+- Platform-independent work runs on Linux only, following the portfolio's CI rule:
+  the Linux workflow gains the API-breakage check and the documentation build. The
+  macOS workflow keeps what needs Apple platforms (build and tests against the
+  system SQLite, Thread Sanitizer there, iOS device and simulator builds) and runs
+  on the GitHub-hosted runner; the self-hosted Mac runs only on `main`, weekly and
+  on demand.
+
 ## 1.5.1 — 2026-11-30
 
 Documentation and tests, from a full audit of 1.5.0. Nothing in the public API or
