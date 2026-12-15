@@ -1,6 +1,6 @@
 # Swift-SQLite roadmap
 
-Status: updated 14 December 2026. **1.0.0** (stable API, model layer, public polish),
+Status: updated 15 December 2026. **1.0.0** (stable API, model layer, public polish),
 **1.1.0** (operating it on a server: backups, maintenance, observation hooks,
 server bridges as traits, fault injection, migration checksums), **1.2.0** (the
 model layer on the server: async live results, a resumable change stream, records
@@ -399,6 +399,57 @@ persistence and generalized database provider frameworks.
 Acceptance: symbol-inventory test, coexistence test, compile-option readback per
 tuple, and the full suite under the `IsolatedEngine` trait on macOS, iOS simulator
 and Linux.
+
+### Future research: optional Rust engine and richer search (uncommitted, no release target)
+
+The current SQLite engine, stable Swift surface and verified default profiles remain
+the production baseline. Neither spike is a dependency of any current release or
+a commitment to ship a new engine. Run each independently on an experiment branch.
+
+**R1 — Turso compatibility, performance and stability spike.** Investigate the
+Rust-native [Turso Database](https://github.com/tursodatabase/turso), not the
+libSQL C fork, as a possible *optional* second backend.
+
+- Pin upstream source and artifacts, inventory licenses and symbols, and probe a
+  minimal isolated C-ABI bridge into Swift (including coexistence with system and
+  vendored SQLite). Keep the core dependency-free; evaluate a separate opt-in
+  product or isolated experiment rather than changing the default graph.
+- Inventory actual engine calls against the pinned Turso compatibility matrix.
+  Establish whether the existing public Swift API, typed errors, synchronous
+  transaction semantics, worker ownership and cancellation can remain unchanged.
+  An unsupported capability or profile must fail closed; never silently switch
+  engines, rewrite files or weaken guarantees.
+- Exercise existing conformance fixtures against both engines: JSON/JSONB
+  semantics and exact codecs, foreign keys, rollback and commit outcomes,
+  migrations, persistence/reopen, read-only confinement, backup/image and
+  operation budgets. Explicitly record unsupported C APIs, journaling modes,
+  extensions and file-format differences; no mixed-engine concurrent opens.
+- Qualify the initial bridge on macOS arm64 and Linux x86_64/arm64; only then
+  consider iOS and other supported tuples. Compare equivalent workloads for
+  point reads, batched writes, contention, query latency (including tail
+  percentiles), memory, binary size, recovery and sustained operation. Compare
+  matched durability settings; use deterministic fault tests where feasible.
+- Deliver a compatibility matrix, reproducible benchmark/stability evidence
+  and a go/no-go recommendation. No public backend protocol or API redesign
+  until the evidence demonstrates a useful and maintainable boundary.
+  The original engine remains the default regardless of spike outcome.
+
+**R2 — Rich index/search spike.** Evaluate [Tantivy](https://github.com/quickwit-oss/tantivy)
+as a Rust full-text and fuzzy-search alternative or complement to the FTS5 baseline,
+independently of R1. Learn from Turso's transactional index design and investigate
+whether a separately packaged index adapter can preserve SQLite as the sole
+authority, with explicitly defined index freshness, recovery and rebuild semantics.
+
+- Compare FTS5 (including prefix/trigram options where supported) and Tantivy
+  on the same fixtures for tokenization, Unicode/multilingual search, typo
+  tolerance, ranking, indexing latency, query latency, footprint and rebuilds.
+- Explore the trade-off between a derived sidecar index and a database-backed
+  index representation; do not assume cross-engine atomicity. Specify durable
+  change checkpoints, crash consistency, update/delete handling and reindexing.
+  Prefer reusing the existing managed change stream where its contract suffices.
+- Keep relational/JSON filtering, full-text ranking and vector retrieval distinct
+  capabilities with a coherent consumer-facing contract. No default dependency,
+  new index format or production feature is authorized by this research entry.
 
 ## Open questions
 
