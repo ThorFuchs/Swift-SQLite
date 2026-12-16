@@ -18,6 +18,10 @@ or every SQLite dialect production at the first milestone.
 names are speculative, not frozen or compiled. [DSL specimens](DSL-SPECIMENS.md) illustrate end-to-end syntax pairs. [Reference witnesses](reference_witnesses.py)
 are independent handwritten SQL checks, not a Swift renderer test. Host SQLite 3.55.0: 30 PASS, 2 HOLD (vector provider / native Swift). See [actual receipt](REFERENCE-RESULTS.json).
 
+## R1 Swift 6.4 language review
+
+See [modern Swift DSL review](SWIFT-6.4-DSL-REVIEW.md): recommend a standalone engine-independent Swift-SQL package (owner provisioning pending); compare normalized role builders, ContentBuilder-inspired conditional conformance/parameter packs and partial blocks. Macro/schema conveniences are optional later, no macro dependency in the forward core. This is a design pass; native implementation remains HOLD.
+
 ## Baseline and capability profiles
 
 | Profile | Status / evidence |
