@@ -1,0 +1,2 @@
+fuzz ok: 2000000 arbitrary inputs, 144882 keys generated, 1473159 inputs the library's own check passes but the strict check refuses
+2000000 valid-pair calls ordered; integer part limits: top 4 chars, bottom 4 chars

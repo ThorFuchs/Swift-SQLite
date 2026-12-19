@@ -1,0 +1,32 @@
+{
+  "append10k" : {
+    "avgLength" : 3.6032,
+    "maxLength" : 4
+  },
+  "bulk10k" : {
+    "avgLength" : 3.6032,
+    "maxLength" : 4
+  },
+  "failures" : 0,
+  "microsecondsPerCallIncludingSwiftBinding" : 1.079015525,
+  "platform" : "Ubuntu 24.04.5 LTS x86_64",
+  "prepend10k" : {
+    "avgLength" : 3.603,
+    "maxLength" : 4
+  },
+  "randomMoves100k" : {
+    "avgLength" : 6.953,
+    "maxLength" : 14,
+    "secondsIncludingChecks" : 0.538365148
+  },
+  "rebalance5k" : {
+    "maxLengthAfter" : 4,
+    "milliseconds" : 23.940027999999998
+  },
+  "sameGapKeyLength" : {
+    "100" : 19,
+    "1000" : 169,
+    "5000" : 836
+  },
+  "sqlite" : "3.54.1"
+}
