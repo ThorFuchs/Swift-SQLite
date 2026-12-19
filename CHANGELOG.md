@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Toolchain
+
+- Swift 6.2 is the new floor (`swift-tools-version: 6.2`, was 6.4). No source
+  change: the full suite (254 tests) passes on Swift 6.2.0, 6.2.3 and 6.4, debug and
+  release, and the server-bridge traits pass on 6.2.3. CI gains a Linux job on 6.2.0
+  and 6.2.3. The `SwiftJSON` trait still needs Swift 6.4 until Swift-JSON lowers its
+  own tools version; with it off, SwiftPM fetches no dependency.
+- Swift 6.2.x debug builds can crash the compiler (IRGen, signal 11) on
+  `catch SQLiteError.Code.x { ... }` when the `catch` body contains `try await`.
+  The Getting Started guide, its test, the README and the developer kit now show
+  `catch where error.code == .x`, which works on every supported toolchain.
+
 ### Developer kit
 
 - Developer kit 0.8.0: pinned to library 1.6.0 (tag, commit and tree in

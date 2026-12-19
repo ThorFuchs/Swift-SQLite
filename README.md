@@ -3,7 +3,7 @@
 [![Native CI](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/native.yml/badge.svg)](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/native.yml)
 [![Linux CI](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/linux.yml/badge.svg)](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/linux.yml)
 [![Release](https://img.shields.io/github/v/release/ThorFuchs/Swift-SQLite?include_prereleases&sort=semver)](https://github.com/ThorFuchs/Swift-SQLite/releases)
-[![Swift 6.4](https://img.shields.io/badge/Swift-6.4-F05138.svg)](https://www.swift.org)
+[![Swift 6.2+](https://img.shields.io/badge/Swift-6.2+-F05138.svg)](https://www.swift.org)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%2015%2B%20%7C%20iOS%2018%2B%20%7C%20Linux-lightgrey.svg)](#installation)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
@@ -98,7 +98,7 @@ flowchart BT
 | --- | --- |
 | **Products** | `SQLiteSwift` (the library) and `SQLiteSwiftTesting` (conformance kit and test helpers); opt-in model layer: `SQLiteSwiftModels` and `SQLiteSwiftModelContext`; server bridges: `SQLiteSwiftServer`; Swift-JSON codecs: `SQLiteSwiftJSON` |
 | **Platforms** | macOS 15+, iOS 18+, Linux (x86_64 and arm64) |
-| **Toolchain** | Swift 6.4, Swift 6 language mode, strict concurrency, typed throws |
+| **Toolchain** | Swift 6.2 or later (CI: 6.2.0, 6.2.3, 6.4), Swift 6 language mode, strict concurrency, typed throws |
 | **SQLite** | The system SQLite on Apple platforms; a pinned, unmodified SQLite 3.54.1 amalgamation on Linux ([provenance](Sources/CSQLiteSwift/PROVENANCE.md)) |
 | **Dependencies** | None by default. The opt-in traits `Metrics`, `Tracing`, `Logging` and `ServiceLifecycle` add swift-metrics, swift-distributed-tracing, swift-log and swift-service-lifecycle, and `SwiftJSON` adds Swift-JSON; without them SwiftPM resolves nothing |
 
@@ -162,7 +162,7 @@ flowchart LR
 | JSON | SQLite's JSON functions on every platform, tested in CI: JSONB storage, path filters (`body ->> '$.status'`), `json_each` for arrays, indexes on paths, exact integers above 2^53. Typed predicates (`.equals("body", path: "$.status", "open")`, `.contains(…)`) render the same, index-friendly SQL. With the `SwiftJSON` trait, records store exact Swift-JSON values (`.jsonText`) and `Codable` types (`.json(T.self)`) as JSON text that those functions query, or RFC 8785 canonical bytes (`.canonicalJSON`) for hashes and signatures. |
 | Helpers | Compare-and-set with typed guards, keyset pagination, typed predicates with bound values, quoted identifiers, expiry queries on an injectable clock. |
 | Observability | An optional `SQLiteObserver` sees every operation's kind, connection wait, duration and outcome, on the calling task. Bridges to swift-metrics, swift-distributed-tracing (spans nest under the request's span) and swift-log, plus a swift-service-lifecycle service, come as opt-in package traits. |
-| Errors | `SQLiteError` carries a `code` that can grow without breaking your `switch`, plus typed detail. Catch by code: `catch SQLiteError.Code.busy`. |
+| Errors | `SQLiteError` carries a `code` that can grow without breaking your `switch`, plus typed detail. Catch by code: `catch where error.code == .busy` (typed throws), or `catch SQLiteError.Code.busy` outside typed-throws contexts. |
 | iOS | Optional data-protection class for the database files. |
 
 ## On a server

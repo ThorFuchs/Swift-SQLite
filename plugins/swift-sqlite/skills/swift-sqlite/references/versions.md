@@ -34,6 +34,7 @@ A consumer still on 0.x pinned with `.upToNextMinor(from:)`; moving from 0.9.0 t
 .product(name: "SQLiteSwiftJSON", package: "Swift-SQLite")         // JSON record codecs, trait "SwiftJSON"
 ```
 
-Platforms: macOS 15+, iOS 18+, Linux (x86_64, arm64). Toolchain: Swift 6.4,
-language mode 6. Apple platforms link the system SQLite; Linux compiles a pinned
+Platforms: macOS 15+, iOS 18+, Linux (x86_64, arm64). Toolchain: Swift 6.4
+through 1.6.0, Swift 6.2 or later after it (the `SwiftJSON` trait still needs
+Swift 6.4 while Swift-JSON declares it), language mode 6. Apple platforms link the system SQLite; Linux compiles a pinned
 amalgamation. There are no other dependencies.

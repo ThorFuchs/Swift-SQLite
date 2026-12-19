@@ -251,13 +251,18 @@ do {
         try tx.execute("INSERT INTO tasks (id, state, payload) VALUES (?, ?, ?)",
                        [.text(id), "working", .blob(bytes)])
     }
-} catch SQLiteError.Code.commitOutcomeUnknown {
+} catch where error.code == .commitOutcomeUnknown {
     let exists = try await database.resolveCommit { tx throws(SQLiteError) in
         try tx.queryOne("SELECT 1 FROM tasks WHERE id = ?", [.text(id)]) != nil
     }
     // reply only if `exists`
 }
 ```
+
+`write` throws only `SQLiteError`, so the `catch where` clause reads `error.code`
+directly. Prefer it to the shorter `catch SQLiteError.Code.commitOutcomeUnknown`
+when the `catch` body awaits: Swift 6.2.x debug builds can crash the compiler on
+that pattern combined with `try await` in the handler. Swift 6.4 is not affected.
 
 ![A write either rolls back before COMMIT, commits, fails at COMMIT while the transaction is still open and rolls back with a typed error, or fails at COMMIT after the transaction ended, which leaves the outcome unknown until resolveCommit decides it with a fresh read.](commit-outcomes)
 

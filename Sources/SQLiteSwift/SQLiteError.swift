@@ -116,6 +116,10 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
 
         /// Matches an error against a code, so `catch` clauses can name it:
         /// `catch SQLiteError.Code.busy { ... }`.
+        ///
+        /// Where the `do` body throws only `SQLiteError` (typed throws), prefer
+        /// `catch where error.code == .busy { ... }`: Swift 6.2.x debug builds can
+        /// crash the compiler on this pattern when the `catch` body awaits.
         public static func ~= (pattern: Code, error: any Error) -> Bool {
             (error as? SQLiteError)?.code == pattern
         }
