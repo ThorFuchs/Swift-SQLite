@@ -1,0 +1,66 @@
+{
+  "count" : 100000,
+  "dimension" : 768,
+  "exactSwiftMillisecondsPerQuery" : 23.96859958,
+  "k" : 10,
+  "platform" : "macOS arm64",
+  "queries" : 100,
+  "results" : [
+    {
+      "engine" : "Swift function (exact scan)",
+      "fileBytes" : 0,
+      "p50Milliseconds" : 182.761958,
+      "p95Milliseconds" : 302.125959,
+      "recallAt10" : 1,
+      "setupSeconds" : 0
+    },
+    {
+      "engine" : "sqlite-vec vec0 float32",
+      "fileBytes" : 310403072,
+      "p50Milliseconds" : 227.005083,
+      "p95Milliseconds" : 288.958917,
+      "recallAt10" : 1,
+      "setupSeconds" : 15.031825833
+    },
+    {
+      "engine" : "sqlite-vec vec0 int8",
+      "fileBytes" : 79409152,
+      "p50Milliseconds" : 146.734083,
+      "p95Milliseconds" : 187.6595,
+      "recallAt10" : 0.803,
+      "setupSeconds" : 2.06541675
+    },
+    {
+      "engine" : "sqlite-vec bit + float32 rescore",
+      "fileBytes" : 11943936,
+      "p50Milliseconds" : 13.4225,
+      "p95Milliseconds" : 18.467083,
+      "recallAt10" : 0.579,
+      "setupSeconds" : 1.314842875
+    },
+    {
+      "engine" : "SQLite-Vector full scan float32",
+      "fileBytes" : 0,
+      "p50Milliseconds" : 156.736416,
+      "p95Milliseconds" : 220.660083,
+      "recallAt10" : 1,
+      "setupSeconds" : 0
+    },
+    {
+      "engine" : "SQLite-Vector quantized int8",
+      "fileBytes" : 77676544,
+      "p50Milliseconds" : 6.311667,
+      "p95Milliseconds" : 6.715125,
+      "recallAt10" : 0.968,
+      "setupSeconds" : 1.10239975
+    },
+    {
+      "engine" : "SQLite-Vector quantized TurboQuant 4 bit",
+      "fileBytes" : 0,
+      "p50Milliseconds" : 22.869917,
+      "p95Milliseconds" : 32.630583,
+      "recallAt10" : 0.867,
+      "setupSeconds" : 2.908959834
+    }
+  ]
+}
