@@ -6,9 +6,11 @@
 
 - Swift 6.2 is the new floor (`swift-tools-version: 6.2`, was 6.4). No source
   change: the full suite (254 tests) passes on Swift 6.2.0, 6.2.3 and 6.4, debug and
-  release, and the server-bridge traits pass on 6.2.3. CI gains a Linux job on 6.2.0
-  and 6.2.3. The `SwiftJSON` trait still needs Swift 6.4 until Swift-JSON lowers its
-  own tools version; with it off, SwiftPM fetches no dependency.
+  release. CI gains a Linux job on 6.2.0 and 6.2.3. Trait floors: `Metrics` and
+  `Tracing` from 6.2.0; `Logging` and `ServiceLifecycle` from 6.2.3 (swift-log 1.17
+  and later use `@nonexhaustive`, which 6.2.0 rejects); `SwiftJSON` still needs 6.4
+  until Swift-JSON lowers its own tools version. With every trait off, SwiftPM
+  fetches no dependency.
 - Swift 6.2.x debug builds can crash the compiler (IRGen, signal 11) on
   `catch SQLiteError.Code.x { ... }` when the `catch` body contains `try await`.
   The Getting Started guide, its test, the README and the developer kit now show
