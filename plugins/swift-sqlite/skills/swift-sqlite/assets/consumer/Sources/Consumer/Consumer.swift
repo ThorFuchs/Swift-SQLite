@@ -634,6 +634,45 @@ func sealedSource() async throws {
     try check("source-wal-refused", refused?.code == .settingMismatch)
 }
 
+// RECIPE image-source
+func imageSource() async throws {
+    // Seal a small database as in sealed-source, then take its bytes into memory.
+    let staging = try scratchPath("staging.sqlite")
+    let artifact = URL(fileURLWithPath: staging).deletingLastPathComponent().appendingPathComponent("site.sqlite").path
+    let store = try await SQLiteDatabase.open(.rollbackStore(path: staging), migrations: siteMigrations)
+    try await store.write { tx throws(SQLiteError) in
+        try tx.execute("INSERT INTO articles VALUES (?, ?, ?)", [.integer(1), .text("Caf\u{E9}"), .text(#"["swift"]"#)])
+        try tx.execute("INSERT INTO drafts VALUES (?, ?)", [.integer(1), .text("unpublished")])
+    }
+    try await store.vacuum(into: artifact)
+    await store.close()
+    let bytes = try Data(contentsOf: URL(fileURLWithPath: artifact))
+
+    // Bound the size before anything is copied, then read from memory: no file is touched.
+    let image = try SQLiteImage(bytes: bytes, maxBytes: 16 * 1024 * 1024)
+    var configuration = SQLiteSourceConfiguration(image: image)
+    configuration.confinement.tables = .only(["articles"])
+    let source = try await SQLiteSource.open(configuration)
+    try check("image-intact", try await source.quickCheck().isIntact)
+    let title = try await source.read { tx throws(SQLiteError) in
+        try tx.scalar("SELECT title FROM articles WHERE id = 1")
+    }
+    try check("image-exact", title == .text("Caf\u{E9}"))
+    for sql in ["SELECT body FROM drafts", "DELETE FROM articles"] {
+        let refused = await sqliteError {
+            try await source.read { tx throws(SQLiteError) in try tx.queryRaw(sql, []) }
+        }
+        try check("image-refused", refused?.code == .notAuthorized)
+    }
+    await source.close()
+
+    // Too large is refused before copying; bytes that aren't a database before SQLite sees them.
+    let tooBig = await sqliteError { try SQLiteImage(bytes: bytes, maxBytes: 1024) }
+    try check("image-too-big", tooBig?.code == .tooBig)
+    let garbage = await sqliteError { try SQLiteImage(bytes: [UInt8](repeating: 0x42, count: 4096)) }
+    try check("image-not-a-database", garbage?.code == .corrupt)
+}
+
 @main
 enum SwiftSQLiteKit {
     static func main() async throws {
@@ -661,6 +700,7 @@ enum SwiftSQLiteKit {
         try await jsonPredicates()
         try await canonicalJSON()
         try await sealedSource()
+        try await imageSource()
         print("KIT_RECIPES all passed")
     }
 }

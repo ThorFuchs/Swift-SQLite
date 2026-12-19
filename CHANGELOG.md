@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Developer kit
+
+- Developer kit 0.8.0: pinned to library 1.6.0 (tag, commit and tree in
+  `compatibility.json`); an image-source recipe (seal a database, take its bytes,
+  read them through `SQLiteImage` and a confined source without touching a file,
+  and the `tooBig` and `corrupt` refusals); `versions.md` lists 1.5.1 and 1.6.0.
+
 ## 1.6.0 — 2026-12-14
 
 The image profile, for Content Collections 1.2 (SQLite files as a content format,
