@@ -12,7 +12,7 @@ For help *using* the library in another project, see the developer kit
   the core's public API; the core never imports it.
 - The public API is frozen for 1.0.0. Don't break source compatibility;
   `Scripts/check-api.sh` compares against the latest tag.
-- Swift 6.4, language mode 6, strict concurrency, typed throws. Transaction closures
+- Swift 6.2 or later (CI tests 6.2.0, 6.2.3 and 6.4), language mode 6, strict concurrency, typed throws. Transaction closures
   are synchronous and `@Sendable`; nothing runs on the cooperative pool.
 - Locks use `SQLiteLocked` (pthread), not `Synchronization.Mutex`: ThreadSanitizer
   on Linux can't see Mutex, also in tests.

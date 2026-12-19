@@ -57,6 +57,43 @@ jobs:
           retention-days: 30
           path: .build/ci/
 
+  swift-6-2:
+    # The declared floor: swift-tools-version 6.2. Swift-JSON (SwiftJSON trait)
+    # declares 6.4, so that trait is left out here. swift-log 1.17 and later use
+    # @nonexhaustive, which Swift 6.2.0 rejects, so the Logging and
+    # ServiceLifecycle traits are tested from 6.2.3 on.
+    name: Linux / Swift ${{ matrix.swift }} (floor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - swift: 6.2.0
+            traits: Metrics,Tracing
+            # swift:6.2.0-noble
+            image: swift@sha256:471acf16d3ce9b270d2f15ea177b0e150bdf1595ae2acfcc4932d1a03f43c3fd
+          - swift: 6.2.3
+            traits: Metrics,Tracing,Logging,ServiceLifecycle
+            # swift:6.2.3-noble
+            image: swift@sha256:6dd90eb2359663a2cde8f03e9951f488b23134b3b8fce20e9dcb6cada75dd803
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: swift --version
+      - name: Test (debug)
+        run: swift test
+      - name: Test (release)
+        run: swift test -c release --scratch-path .build/release
+      - name: Test the server-bridge traits
+        run: |
+          swift test --traits "${{ matrix.traits }}" \
+            --scratch-path .build/traits --filter SQLiteSwiftServerTests
+
   api-and-docs:
     # Platform-independent checks that ran on macOS before: the API-breakage check
     # against the latest tag and the DocC build (warnings are errors, every public

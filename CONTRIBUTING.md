@@ -13,7 +13,7 @@ all welcome.
 
 ## Development
 
-Requirements: Swift 6.4 (Xcode 27 on macOS), or the Swift 6.4 toolchain on Linux.
+Requirements: Swift 6.2 or later (Xcode 26 or later on macOS), or a Swift 6.2 or later toolchain on Linux. CI tests Linux on 6.2.0, 6.2.3 and 6.4.
 
 ```sh
 swift build

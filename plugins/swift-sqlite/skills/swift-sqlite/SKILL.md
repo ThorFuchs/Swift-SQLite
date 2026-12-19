@@ -71,7 +71,8 @@ limit behavior.
 
 ## Keep failure explicit
 
-- Match `error.code` (a struct) with a `default` branch, or `catch SQLiteError.Code.busy`.
+- Match `error.code` (a struct) with a `default` branch, or `catch where error.code == .busy`
+  (avoid `catch SQLiteError.Code.busy` with `try await` in the handler on Swift 6.2.x).
   New codes arrive in minor releases.
 - A thrown write means "not committed", except `commitOutcomeUnknown`: choose a key
   before the write, then decide with `resolveCommit` before replying to anyone.
@@ -148,7 +149,7 @@ keeping its behavior assertions. The bundled consumer is a runnable reference,
 not an installer. Before copying or running it, explain the new files and the
 network access for dependency resolution.
 
-Verify Swift tools/compiler 6.4+, language mode 6, macOS 15+ / iOS 18+ or Linux.
+Verify Swift tools/compiler 6.2+, language mode 6, macOS 15+ / iOS 18+ or Linux.
 Use [troubleshooting](references/troubleshooting.md) for build errors or API drift.
 Add a conformance-kit test for a store's migrations and configuration.
 Compile and run the changed consumer and its tests when the environment permits.
