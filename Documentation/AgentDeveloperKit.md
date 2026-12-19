@@ -1,6 +1,6 @@
 # Swift-SQLite developer kit
 
-Kit **0.7.0** is pinned to released **Swift-SQLite 1.5.0**. The two version numbers
+Kit **0.8.0** is pinned to released **Swift-SQLite 1.6.0**. The two version numbers
 are separate: the kit adds instructions and examples for coding agents and changes
 nothing in the library.
 
@@ -69,9 +69,9 @@ To move the kit to a new library release: change the pin in the consumer's
 
 ## Status
 
-- Kit 0.7.0 is a source candidate in this repository (0.6.0 targeted library
-  1.4.0, 0.5.0 library 1.3.0, 0.4.0 library 1.2.0, 0.3.0 library 1.1.0, 0.2.0
-  library 1.0.0, 0.1.0 library 0.9.0). A download release (`developer-kit-v0.7.0`)
+- Kit 0.8.0 is a source candidate in this repository (0.7.0 targeted library
+  1.5.0, 0.6.0 library 1.4.0, 0.5.0 library 1.3.0, 0.4.0 library 1.2.0, 0.3.0
+  library 1.1.0, 0.2.0 library 1.0.0, 0.1.0 library 0.9.0). A download release (`developer-kit-v0.8.0`)
   is a separate maintainer decision.
 - Installation from GitHub and end-to-end use in an agent session are not recorded
   yet.

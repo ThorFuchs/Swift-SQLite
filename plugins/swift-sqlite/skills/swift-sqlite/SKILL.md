@@ -6,7 +6,7 @@ description: "Integrate ThorFuchs/Swift-SQLite (module SQLiteSwift) into Swift c
 # Swift-SQLite consumer integration
 
 Help the developer implement and test their requested consumer behavior.
-This is kit 0.7.0, with recipes for released library **1.5.0**.
+This is kit 0.8.0, with recipes for released library **1.6.0**.
 The kit version is independent of the library version.
 It adds instructions and examples, without changing the library.
 
@@ -23,7 +23,7 @@ and products actually imported by the affected target.
 Match `https://github.com/ThorFuchs/Swift-SQLite.git`. Its module is `SQLiteSwift`.
 `import SQLite` is a different package (stephencelis/SQLite.swift); GRDB, Core Data,
 SwiftData and `SQLite3` are other tools. Do not mix their APIs into this one.
-If the dependency is absent, add it with `from: "1.5.0"` for a new integration,
+If the dependency is absent, add it with `from: "1.6.0"` for a new integration,
 unless the user chose otherwise.
 Preserve an existing requirement unless its change is part of the request.
 
@@ -106,6 +106,11 @@ limit behavior.
   `.rollbackStore(path:)` and `vacuum(into:)` in a private staging directory, then
   check it with `quickCheck()`. A WAL file is refused. Use `.live` for a database
   another connection still writes. Several queries in one `read` share one snapshot.
+- When the database arrives as bytes (a download, an archive entry, a blob you
+  already hashed), use `SQLiteImage(bytes:maxBytes:)` and
+  `SQLiteSourceConfiguration(image:)` (1.6.0+) instead of writing a temporary file.
+  Pass a `maxBytes` that fits the input; `tooBig` and `corrupt` mean the bytes were
+  refused, not that SQLite failed.
 
 ## Operating on a server
 
