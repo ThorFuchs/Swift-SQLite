@@ -5,6 +5,7 @@ internal import CSQLiteSwift
 #else
 internal import SQLite3
 #endif
+internal import CSQLiteSwiftSupport
 
 /// What a ``SQLiteDatabase/writeOrRollback(limits:_:)`` closure decided.
 ///
@@ -422,6 +423,7 @@ extension SQLiteConnectionCore {
         try verifyPragma("foreign_keys", expected: .integer(configuration.foreignKeys ? 1 : 0))
         try verifyPragma("trusted_schema", expected: .integer(0))
         try configureFullFSync()
+        try configureDoubleQuotedStrings()
     }
 
     func configureReader() throws(SQLiteError) {
@@ -432,6 +434,33 @@ extension SQLiteConnectionCore {
         try verifyPragma("synchronous", expected: synchronousLevel)
         try verifyPragma("trusted_schema", expected: .integer(0))
         try configureFullFSync()
+        try configureDoubleQuotedStrings()
+    }
+
+    /// Applies ``SQLiteConfiguration/rejectsDoubleQuotedStrings`` and reads both
+    /// options back. Without the option, nothing is changed.
+    func configureDoubleQuotedStrings() throws(SQLiteError) {
+        guard configuration.rejectsDoubleQuotedStrings else { return }
+        let db = try handle()
+        for (op, name) in [(SQLITE_DBCONFIG_DQS_DML, "dqs_dml"), (SQLITE_DBCONFIG_DQS_DDL, "dqs_ddl")] {
+            var current: Int32 = -1
+            let rc = csqliteswift_db_config_int(UnsafeMutableRawPointer(db), op, 0, &current)
+            guard rc == SQLITE_OK else { throw error(rc) }
+            guard current == 0 else { throw .settingMismatch(setting: name, expected: "0", actual: String(current)) }
+        }
+    }
+
+    /// Whether the connection accepts double-quoted string literals in DML or DDL.
+    func acceptsDoubleQuotedStrings() throws(SQLiteError) -> Bool {
+        let db = try handle()
+        var accepted = false
+        for op in [SQLITE_DBCONFIG_DQS_DML, SQLITE_DBCONFIG_DQS_DDL] {
+            var current: Int32 = -1
+            let rc = csqliteswift_db_config_int(UnsafeMutableRawPointer(db), op, -1, &current)
+            guard rc == SQLITE_OK else { throw error(rc) }
+            accepted = accepted || current != 0
+        }
+        return accepted
     }
 
     /// Applies and verifies `fullfsync`/`checkpoint_fullfsync` on Apple platforms.
@@ -480,7 +509,8 @@ extension SQLiteConnectionCore {
             autoVacuum: SQLiteAutoVacuum(rawValue: Int(try integerPragma("auto_vacuum"))) ?? .none,
             mmapSize: Int(try integerPragma("mmap_size")),
             maxLength: Int(sqlite3_limit(db, SQLITE_LIMIT_LENGTH, -1)),
-            compileOptions: compileOptions)
+            compileOptions: compileOptions,
+            doubleQuotedStringLiterals: try acceptsDoubleQuotedStrings())
     }
 }
 
@@ -518,4 +548,8 @@ public struct SQLiteEffectiveSettings: Sendable, Hashable {
     public var maxLength: Int
     /// `PRAGMA compile_options` of the engine in use, without the `SQLITE_` prefix.
     public var compileOptions: [String]
+    /// Whether the writer connection accepts double-quoted string literals in DML or
+    /// DDL (`SQLITE_DBCONFIG_DQS_DML`, `SQLITE_DBCONFIG_DQS_DDL`). `false` on Linux
+    /// and with ``SQLiteConfiguration/rejectsDoubleQuotedStrings``.
+    public var doubleQuotedStringLiterals: Bool
 }
