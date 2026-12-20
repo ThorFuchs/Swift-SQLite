@@ -93,7 +93,7 @@ let package = Package(
             name: "CSQLiteSwiftIsolated",
             exclude: ["isolated_prefix.h", "vendor"],
             sources: ["engine.c"],
-            cSettings: isolatedEngineDefines,
+            cSettings: isolatedEngineDefines + [isolatedEngineFlag],
             linkerSettings: [
                 .linkedLibrary("pthread", .when(platforms: [.linux])),
                 .linkedLibrary("m", .when(platforms: [.linux])),
@@ -110,7 +110,9 @@ let package = Package(
             name: "SQLiteSwift",
             dependencies: [
                 .target(name: "CSQLiteSwift", condition: .when(platforms: [.linux])),
-                .target(name: "CSQLiteSwiftIsolated", condition: .when(traits: ["IsolatedEngine"])),
+                // Always a dependency: a trait-conditioned C dependency was not linked
+                // into test bundles on macOS. Without the trait, engine.c is empty.
+                "CSQLiteSwiftIsolated",
                 "CSQLiteSwiftSupport",
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]

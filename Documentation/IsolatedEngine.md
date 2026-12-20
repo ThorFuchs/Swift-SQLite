@@ -33,6 +33,9 @@ same with and without it.
   `CSQLiteSwift` module and import its unrenamed declarations. For the same reason
   no SQLiteSwift source imports `CSQLiteSwift` while the trait is on; the Linux
   thread-naming helpers are declared through the same module.
+- `SQLiteSwift` always depends on `CSQLiteSwiftIsolated`; without the trait its
+  `engine.c` is empty. A trait-conditioned C dependency was not linked into test
+  bundles on macOS (Swift 6.4.2).
 - With the trait, `Sources/CSQLiteSwift/shim.c` compiles nothing, so no unprefixed
   copy is linked. `CSQLiteSwiftSupport` calls `sqliteswift_sqlite3_db_config`.
   The vendored `sqlite3.c` and `sqlite3.h` stay byte-identical
