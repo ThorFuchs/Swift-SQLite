@@ -1,0 +1,1 @@
+../../../../Tests/SQLiteSwiftTests/SHA256.swift

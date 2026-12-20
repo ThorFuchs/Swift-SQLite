@@ -62,6 +62,7 @@ pinned, unmodified SQLite amalgamation.
 - ``SQLiteLimits``
 - ``SQLiteQueryLimits``
 - ``SQLiteOperationLimits``
+- ``SQLiteBlob``
 
 ### Helpers
 

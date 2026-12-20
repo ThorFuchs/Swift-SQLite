@@ -42,7 +42,7 @@ public final class SQLiteTransaction {
     /// The configured limits.
     public var limits: SQLiteLimits { core.configuration.limits }
 
-    private func ensureUsable() throws(SQLiteError) {
+    func ensureUsable() throws(SQLiteError) {
         guard isValid else {
             throw .misuse("a transaction was used after its closure returned")
         }

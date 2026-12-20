@@ -4,6 +4,13 @@
 
 ### Added
 
+- `SQLiteTransaction.withBlob(table:column:rowID:writable:_:)` and `SQLiteBlob`:
+  transaction-scoped incremental BLOB I/O. Read ranges (also into a caller-owned
+  buffer) or overwrite ranges of a value after `zeroblob(n)`, without loading it
+  whole. The handle closes when the closure returns. Its size is fixed. It checks
+  cancellation and limits on every call. A changed row expires it with the new
+  `SQLiteError.Code.blobExpired`. Values stay bounded by `hardMaxResultBytes`;
+  Documentation/AssetIO.md shows the chunk-row pattern for larger assets.
 - `SQLiteConfiguration.rejectsDoubleQuotedStrings` (default `false`): turns off
   double-quoted string literals (`SQLITE_DBCONFIG_DQS_DML` and `_DDL`) on the
   writer and every reader, read back at open (`settingMismatch` otherwise). A
@@ -37,6 +44,11 @@
 
 ### Tests
 
+- Chunked assets (#70): `ChunkedAssetTests` stages immutable chunk rows of an
+  object of unknown size over the row limit. It verifies length and SHA-256 in
+  one snapshot and publishes atomically. It covers random ranges, readers
+  during staging, resume after restart, verification failures, abandoned staging,
+  a cancelled writer and a full disk. `Experiments/AssetIO` measures up to 1 GiB.
 - Key-value persistence witness (#69): `KeyValueFixtureTests` uses a disposable
   STRICT, WITHOUT ROWID table (map identity, BLOB key, non-null TEXT payload) on
   raw transactions. It covers exact bytes (NFC versus NFD, embedded NUL, empty
