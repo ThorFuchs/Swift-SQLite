@@ -1,0 +1,69 @@
+# Isolated engine (`IsolatedEngine` trait)
+
+By default SQLiteSwift uses the vendored SQLite amalgamation on Linux and the
+system SQLite on Apple platforms. The opt-in `IsolatedEngine` package trait links
+the vendored engine on every platform, with every external symbol renamed from
+`sqlite3_*` to `sqliteswift_sqlite3_*`. A process can then also load another SQLite
+(the system library, or one linked by another package) without either copy
+interposing the other, and Apple platforms get the same engine and compile options
+as Linux.
+
+```swift
+.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.7.0", traits: ["IsolatedEngine"])
+```
+
+```text
+swift test --traits IsolatedEngine --scratch-path .build/isolated
+```
+
+The trait is off by default and adds no package dependency. The public API is the
+same with and without it.
+
+## How it works
+
+- `Sources/CSQLiteSwiftIsolated/engine.c` compiles the unmodified
+  `Sources/CSQLiteSwift/sqlite3.c` after `isolated_prefix.h`, which defines each of
+  the engine's 269 external symbols to its prefixed name. The compile options are
+  those of the Linux build (`amalgamationDefines` in `Package.swift`).
+- `include/isolated_extname.h` holds one `#pragma redefine_extname` per symbol. The
+  module header includes it before the unchanged `sqlite3.h`, so Swift keeps calling
+  `sqlite3_open_v2` and the linker sees `sqliteswift_sqlite3_open_v2`.
+- The headers are reached through symlinks in `Sources/CSQLiteSwiftIsolated/vendor`.
+  Through `Sources/CSQLiteSwift/include`, Clang would attribute them to the
+  `CSQLiteSwift` module and import its unrenamed declarations. For the same reason
+  no SQLiteSwift source imports `CSQLiteSwift` while the trait is on; the Linux
+  thread-naming helpers are declared through the same module.
+- With the trait, `Sources/CSQLiteSwift/shim.c` compiles nothing, so no unprefixed
+  copy is linked. `CSQLiteSwiftSupport` calls `sqliteswift_sqlite3_db_config`.
+  The vendored `sqlite3.c` and `sqlite3.h` stay byte-identical
+  (`Scripts/verify-amalgamation.sh`).
+
+Both prefix headers are generated from the amalgamation by
+`Scripts/generate-isolated-prefix.sh`, never during a build. Run it after every
+amalgamation update; `--check` fails if the committed headers are out of date.
+
+## Checks
+
+- `Scripts/check-isolated-engine.sh` runs the generator check, builds with the
+  trait and checks with `nm` (ELF and Mach-O) that the prefixed engine defines only
+  prefixed symbols, that `CSQLiteSwift` defines no unprefixed one, and that
+  `CSQLiteSwiftSupport` and every `SQLiteSwift` object reference only prefixed ones.
+- `IsolatedEngineTests` (compiled only with the trait) reads the engine's version
+  back through SQLiteSwift and compares it with the vendored header, then loads the
+  system SQLite into the same process and uses both engines side by side.
+- CI runs both on Linux (x86_64, arm64) and on the GitHub-hosted macOS job, along
+  with the full suite under the trait.
+
+Measured on Linux x86_64 with Swift 6.4.2: the full suite passes with the trait in
+debug, release and under ThreadSanitizer; the inventory shows 269 prefixed and 0
+unprefixed definitions, 74 prefixed and 0 unprefixed references from SQLiteSwift;
+the system SQLite 3.45.1 loads next to the vendored 3.54.1.
+
+## Not yet covered
+
+- The iOS cross-compile with the trait.
+- The stricter compile options the roadmap lists for this engine
+  (`OMIT_SHARED_CACHE`, `DEFAULT_FOREIGN_KEYS=1`, `MAX_MMAP_SIZE=0`). The trait uses
+  the Linux options so both platforms run the engine the suite already covers.
+- A vendorable engine closure for consumers that copy the engine into their own C
+  target.

@@ -42,6 +42,10 @@ jobs:
         run: mkdir -p .build/ci && swift test --xunit-output .build/ci/xunit.xml
       - name: Build and test the trait modules (server bridges, Swift-JSON codecs)
         run: swift test --enable-all-traits --scratch-path .build/traits --filter "SQLiteSwiftServerTests|SQLiteSwiftJSONTests"
+      - name: Isolated engine (IsolatedEngine trait, prefixed symbols)
+        run: |
+          Scripts/check-isolated-engine.sh
+          swift test --traits IsolatedEngine --scratch-path .build/isolated
       - name: Test with NonisolatedNonsendingByDefault (SE-0461)
         # Consumers may turn this Swift 6.2 upcoming feature on; the package must
         # behave the same with it. Platform-independent, so Linux only.
