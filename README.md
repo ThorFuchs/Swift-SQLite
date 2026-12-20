@@ -1,8 +1,16 @@
-# Swift-SQLite
+<!-- swift-banner:start -->
+<h1 align="center" id="swift-sqlite">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Documentation/Identity/compact/dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="Documentation/Identity/compact/light.svg">
+    <img alt="Swift SQLite" src="Documentation/Identity/compact/light.png" width="100%">
+  </picture>
+</h1>
+<!-- swift-banner:end -->
 
+[![Release](https://img.shields.io/github/v/release/ThorFuchs/Swift-SQLite?include_prereleases&sort=semver)](https://github.com/ThorFuchs/Swift-SQLite/releases)
 [![Native CI](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/native.yml/badge.svg)](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/native.yml)
 [![Linux CI](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/linux.yml/badge.svg)](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/linux.yml)
-[![Release](https://img.shields.io/github/v/release/ThorFuchs/Swift-SQLite?include_prereleases&sort=semver)](https://github.com/ThorFuchs/Swift-SQLite/releases)
 [![Swift 6.2+](https://img.shields.io/badge/Swift-6.2+-F05138.svg)](https://www.swift.org)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%2015%2B%20%7C%20iOS%2018%2B%20%7C%20Linux-lightgrey.svg)](#installation)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
