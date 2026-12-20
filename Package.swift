@@ -19,6 +19,24 @@ let amalgamationDefines: [CSetting] = [
     .define("_GNU_SOURCE", .when(platforms: [.linux])),
 ]
 
+/// The same options for the prefixed engine of the `IsolatedEngine` trait, which is
+/// compiled on every platform when the trait is enabled.
+let isolatedEngineDefines: [CSetting] = [
+    .define("SQLITE_THREADSAFE", to: "1"),
+    .define("SQLITE_DQS", to: "0"),
+    .define("SQLITE_DEFAULT_MEMSTATUS", to: "0"),
+    .define("SQLITE_OMIT_LOAD_EXTENSION"),
+    .define("SQLITE_OMIT_DEPRECATED"),
+    .define("SQLITE_ENABLE_API_ARMOR"),
+    .define("SQLITE_MAX_EXPR_DEPTH", to: "1000"),
+    .define("HAVE_USLEEP", to: "1"),
+    .define("SQLITE_ENABLE_FTS5"),
+    .define("_GNU_SOURCE", .when(platforms: [.linux])),
+]
+
+/// Set on the C targets when the `IsolatedEngine` trait is enabled.
+let isolatedEngineFlag: CSetting = .define("SQLITESWIFT_ISOLATED_ENGINE", .when(traits: ["IsolatedEngine"]))
+
 let package = Package(
     name: "Swift-SQLite",
     platforms: [.macOS(.v15), .iOS(.v18)],
@@ -41,6 +59,10 @@ let package = Package(
         .trait(name: "Logging", description: "SQLiteLoggingObserver for swift-log."),
         .trait(name: "ServiceLifecycle", description: "SQLiteDatabaseService for swift-service-lifecycle."),
         .trait(name: "SwiftJSON", description: "Record codecs for exact Swift-JSON values (SQLiteSwiftJSON)."),
+        .trait(
+            name: "IsolatedEngine",
+            description: "Link the vendored SQLite with sqliteswift_-prefixed symbols on every platform, isolated from any other SQLite in the process."
+        ),
         .default(enabledTraits: []),
     ],
     dependencies: [
@@ -57,7 +79,7 @@ let package = Package(
             name: "CSQLiteSwift",
             exclude: ["sqlite3.c", "PROVENANCE.md"],
             sources: ["shim.c", "thread.c"],
-            cSettings: amalgamationDefines,
+            cSettings: amalgamationDefines + [isolatedEngineFlag],
             linkerSettings: [
                 .linkedLibrary("pthread", .when(platforms: [.linux])),
                 .linkedLibrary("m", .when(platforms: [.linux])),
@@ -65,8 +87,21 @@ let package = Package(
         ),
         // Wrappers for SQLite's variadic C functions (sqlite3_db_config); original
         // to this package, built on every platform against the engine in use.
+        // The IsolatedEngine trait's engine: the same unmodified amalgamation, compiled
+        // with generated symbol prefixes (Scripts/generate-isolated-prefix.sh).
+        .target(
+            name: "CSQLiteSwiftIsolated",
+            exclude: ["isolated_prefix.h", "vendor"],
+            sources: ["engine.c"],
+            cSettings: isolatedEngineDefines,
+            linkerSettings: [
+                .linkedLibrary("pthread", .when(platforms: [.linux])),
+                .linkedLibrary("m", .when(platforms: [.linux])),
+            ]
+        ),
         .target(
             name: "CSQLiteSwiftSupport",
+            cSettings: [isolatedEngineFlag],
             linkerSettings: [
                 .linkedLibrary("sqlite3", .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS]))
             ]
@@ -75,6 +110,7 @@ let package = Package(
             name: "SQLiteSwift",
             dependencies: [
                 .target(name: "CSQLiteSwift", condition: .when(platforms: [.linux])),
+                .target(name: "CSQLiteSwiftIsolated", condition: .when(traits: ["IsolatedEngine"])),
                 "CSQLiteSwiftSupport",
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
