@@ -140,7 +140,11 @@ Results are never silently truncated. Too many rows throw
 ``SQLiteError/Code/rowLimitExceeded``; too many bytes throw
 ``SQLiteError/Code/resultTooLarge``. For a single large value, use
 ``SQLiteTransaction/readBlob(table:column:keyColumn:key:maxBytes:)``. It checks
-`length(column)` before loading anything.
+`length(column)` before loading anything. To read ranges of a value, or fill one in
+parts after inserting `zeroblob(n)`, open it with
+``SQLiteTransaction/withBlob(table:column:rowID:writable:_:)``. Values stay bounded by
+``SQLiteLimits/hardMaxResultBytes``; store larger objects as chunk rows (see
+Documentation/AssetIO.md in the repository).
 
 `query` decodes TEXT into `String`, which repairs invalid UTF-8. When stored bytes
 must come back exactly (canonical JSON, hashed content), use
