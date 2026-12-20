@@ -57,8 +57,17 @@ At open, with a non-empty list:
    neither step writes.
 
 Registration is per connection. Nothing uses `sqlite3_auto_extension`, extension
-loading stays compiled out, and no `sqlite3*` handle is public. `SQLiteSource`
-connections never register SQLite-Vector.
+loading stays compiled out, and no `sqlite3*` handle is public.
+
+## Read-only sources
+
+`SQLiteSource` connections (files opened `.live` or `.immutable`, and images) never
+register SQLite-Vector, even when the file already carries `_sqliteai_vector`.
+Ordinary reads work. A vector function fails with `SQLiteError.Code.sqlite`
+(`no such function`), and the source is not written. Nothing creates metadata,
+opens the file for writing, or replaces the search silently.
+`SQLiteVectorSearch.isAvailable` reports only what the build contains. Whether a
+connection can search shows when it runs the query.
 
 ## Embeddings
 
@@ -76,8 +85,11 @@ try await database.write { tx throws(SQLiteError) in
 `sqliteValue` is a BLOB of little-endian FLOAT32 values.
 `SQLiteEmbedding(value, dimension:)` reads one back and throws
 `invalidStoredValue` for anything else. The `CHECK` above refuses NULL, text and
-wrong lengths in SQL as well. Model, revision and source columns belong to the
-schema.
+wrong lengths in SQL as well. Model, revision, normalization and dimension belong
+to the schema, and vectors are compared only within one model identity.
+
+Empty content can make an embedder return a zero vector. A cosine column refuses it.
+Store no embedding for that row (or report it), rather than a placeholder vector.
 
 ## Queries
 
