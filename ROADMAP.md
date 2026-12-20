@@ -377,6 +377,10 @@ persistence and generalized database provider frameworks.
 - macOS arm64 and Linux x86_64/arm64, debug and release;
 - runtime readback of `sqlite3_sourceid`, version and compile options.
 
+Status: the probe holds on Linux x86_64 and arm64; step 1 ships as the opt-in
+`IsolatedEngine` trait with the Linux compile options, checked on Linux and macOS
+in CI (Documentation/IsolatedEngine.md).
+
 **Then, if the probe holds:**
 
 1. **Engine selection** as a SwiftPM package trait, for example `IsolatedEngine`

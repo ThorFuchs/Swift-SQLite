@@ -1,0 +1,1 @@
+../../CSQLiteSwift/include/sqlite3.h

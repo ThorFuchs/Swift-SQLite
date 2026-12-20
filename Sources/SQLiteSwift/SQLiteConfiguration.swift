@@ -253,6 +253,21 @@ public struct SQLiteConfiguration: Sendable {
     /// existing file, or this option turned on later) are recorded, not refused.
     /// Default `false`.
     public var verifiesMigrationChecksums: Bool
+    /// Turns off double-quoted string literals on every connection
+    /// (`SQLITE_DBCONFIG_DQS_DML` and `SQLITE_DBCONFIG_DQS_DDL` set to 0, each read
+    /// back at open). `"name"` then always names a column or table, and a misspelled
+    /// identifier fails with "no such column" instead of becoming a string. Write
+    /// string literals with single quotes.
+    ///
+    /// The vendored engine on Linux is compiled with `SQLITE_DQS=0`, so the option
+    /// changes nothing there. Apple's system SQLite accepts double-quoted strings
+    /// unless this is on. Existing schemas that use them in `CHECK`, `DEFAULT` or
+    /// index expressions may fail to load. Default `false` (the engine's own setting).
+    public var rejectsDoubleQuotedStrings: Bool
+
+    /// Engine extensions registered on every connection of a database (package-internal;
+    /// products of this package, such as SQLiteSwiftVector, set it). Empty by default.
+    package var connectionExtensions: [SQLiteConnectionExtension] = []
 
     /// A file database with the defaults described on ``SQLiteConfiguration``.
     public init(path: String) {
@@ -271,6 +286,7 @@ public struct SQLiteConfiguration: Sendable {
         self.fileIdentity = nil
         self.observer = nil
         self.verifiesMigrationChecksums = false
+        self.rejectsDoubleQuotedStrings = false
     }
 
     /// The file path, or `":memory:"`.

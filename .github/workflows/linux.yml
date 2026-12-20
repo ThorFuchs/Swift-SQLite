@@ -42,6 +42,14 @@ jobs:
         run: mkdir -p .build/ci && swift test --xunit-output .build/ci/xunit.xml
       - name: Build and test the trait modules (server bridges, Swift-JSON codecs)
         run: swift test --enable-all-traits --scratch-path .build/traits --filter "SQLiteSwiftServerTests|SQLiteSwiftJSONTests"
+      - name: Isolated engine (IsolatedEngine trait, prefixed symbols)
+        run: |
+          Scripts/check-isolated-engine.sh
+          swift test --traits IsolatedEngine --scratch-path .build/isolated
+      - name: Vector search (SQLiteVector trait, SQLite-Vector with prefixed symbols)
+        run: |
+          Scripts/check-vector-engine.sh
+          swift test --traits SQLiteVector --scratch-path .build/vector
       - name: Test with NonisolatedNonsendingByDefault (SE-0461)
         # Consumers may turn this Swift 6.2 upcoming feature on; the package must
         # behave the same with it. Platform-independent, so Linux only.
@@ -154,6 +162,13 @@ jobs:
         run: |
           export TSAN_OPTIONS="suppressions=$PWD/.github/tsan-linux.supp"
           setarch "$(uname -m)" -R swift test --sanitize=thread --scratch-path .build/tsan
+      - name: Test vector search with Thread Sanitizer
+        # SQLite-Vector selects its kernels once and registers one connection at a
+        # time (Sources/CSQLiteSwiftVector/register.c); no new suppression.
+        run: |
+          export TSAN_OPTIONS="suppressions=$PWD/.github/tsan-linux.supp"
+          setarch "$(uname -m)" -R swift test --sanitize=thread --traits SQLiteVector \
+            --scratch-path .build/tsan-vector --filter SQLiteSwiftVectorTests
       - name: Test with Address Sanitizer
         # Leaks from the toolchain's XCTest runner are suppressed in
         # .github/lsan-linux.supp; leaks in this package are still reported.
