@@ -30,6 +30,13 @@
 
 ### Tests
 
+- Documents in the relational model (#65): `DocumentCorpus` (authors, versioned
+  JSONB documents, derived tags and generated columns, each with a declared
+  authority) and `DocumentWorkloadTests` (CRUD, version-checked replace, partial
+  path updates, joins, array traversal, index use, deletes with RESTRICT and
+  CASCADE, absence versus JSON null, strict admission versus JSON5, byte-wise
+  member names, number precision, a failed multi-record write after reopen, a
+  migration). Test-only; `Documentation/DocumentWorkload.md` has the matrix.
 - Capability baseline (#63): `ProfileBaselineTests` probes the engine behind
   SQLiteSwift with real SQL on a temporary database (STRICT tables, foreign keys,
   disabled double-quoted string literals, bindings, ordering, joins, CTEs, window
