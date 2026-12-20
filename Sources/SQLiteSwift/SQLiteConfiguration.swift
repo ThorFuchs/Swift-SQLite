@@ -265,6 +265,10 @@ public struct SQLiteConfiguration: Sendable {
     /// index expressions may fail to load. Default `false` (the engine's own setting).
     public var rejectsDoubleQuotedStrings: Bool
 
+    /// Engine extensions registered on every connection of a database (package-internal;
+    /// products of this package, such as SQLiteSwiftVector, set it). Empty by default.
+    package var connectionExtensions: [SQLiteConnectionExtension] = []
+
     /// A file database with the defaults described on ``SQLiteConfiguration``.
     public init(path: String) {
         self.storage = .file(path: path)

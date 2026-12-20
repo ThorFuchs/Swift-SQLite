@@ -121,6 +121,8 @@ extension SQLiteDatabase {
             let found = try await connection.run(token: token) { (core) throws(SQLiteError) -> Bool in
                 try core.open()
                 try core.configureReader()
+                try core.registerExtensions()
+                try core.initializeExtensions()
                 try core.execInternal("BEGIN DEFERRED")
                 let transaction = SQLiteTransaction(core: core, kind: .read)
                 defer { transaction.invalidate() }

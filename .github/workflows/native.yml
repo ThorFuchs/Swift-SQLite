@@ -119,3 +119,7 @@ jobs:
         run: |
           Scripts/check-isolated-engine.sh
           swift test --traits IsolatedEngine --scratch-path .build/isolated
+      - name: Vector search (SQLiteVector trait, SQLite-Vector with prefixed symbols)
+        run: |
+          Scripts/check-vector-engine.sh
+          swift test --traits SQLiteVector --scratch-path .build/vector
