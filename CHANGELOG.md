@@ -11,6 +11,13 @@
   CASCADE, absence versus JSON null, strict admission versus JSON5, byte-wise
   member names, number precision, a failed multi-record write after reopen, a
   migration). Test-only; `Documentation/DocumentWorkload.md` has the matrix.
+- JSON representations (#65, trait `SwiftJSON`): `JSONRepresentationTests` checks
+  the boundaries between SQLite JSON text, JSONB, `.jsonText` and `.canonicalJSON`.
+  It covers the typed refusal of JSONB by `.jsonText`, `json()` as the explicit
+  conversion, exact number spellings through JSONB versus narrower SQL scalars,
+  canonical bytes read as text and not as JSONB, duplicate names and JSON5
+  accepted by SQLite but refused by the codec, and NFC and NFD names kept
+  distinct. `Documentation/JSONRepresentations.md` has the matrix. Test-only.
 
 ### Toolchain
 
