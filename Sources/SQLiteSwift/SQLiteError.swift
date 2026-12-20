@@ -208,6 +208,9 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
         /// A column value did not have the requested type. See
         /// ``SQLiteError/typeMismatch``.
         public static let typeMismatch = Code("typeMismatch")
+        /// The row behind an incremental BLOB handle was updated or deleted while the
+        /// handle was open (`SQLITE_ABORT`). Open a new handle to read the new value.
+        public static let blobExpired = Code("blobExpired")
 
         // Usage.
 
@@ -575,6 +578,12 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
     /// - Parameter reason: What was done wrong.
     public static func misuse(_ reason: String) -> SQLiteError {
         SQLiteError(.misuse, .reason(reason))
+    }
+    /// An incremental BLOB handle whose row changed while it was open.
+    ///
+    /// - Parameter reason: What was attempted.
+    public static func blobExpired(_ reason: String) -> SQLiteError {
+        SQLiteError(.blobExpired, .reason(reason))
     }
     /// A statement refused by a connection's ``SQLiteConfinement``.
     public static func notAuthorized(_ reason: String) -> SQLiteError {
