@@ -13,6 +13,16 @@
 - `SQLiteEffectiveSettings.doubleQuotedStringLiterals`: whether the writer accepts
   them.
 
+### Tests
+
+- JSON representations (#65, trait `SwiftJSON`): `JSONRepresentationTests` checks
+  the boundaries between SQLite JSON text, JSONB, `.jsonText` and `.canonicalJSON`.
+  It covers the typed refusal of JSONB by `.jsonText`, `json()` as the explicit
+  conversion, exact number spellings through JSONB versus narrower SQL scalars,
+  canonical bytes read as text and not as JSONB, duplicate names and JSON5
+  accepted by SQLite but refused by the codec, and NFC and NFD names kept
+  distinct. `Documentation/JSONRepresentations.md` has the matrix. Test-only.
+
 ### Toolchain
 
 - Swift 6.2 is the new floor (`swift-tools-version: 6.2`, was 6.4). No source
