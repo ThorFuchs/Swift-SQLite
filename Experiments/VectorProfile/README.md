@@ -88,8 +88,8 @@ These checks pass on every size:
 
 | Profile | Verdict | Why |
 | --- | --- | --- |
-| Static per-connection registration on the prefixed engine (Linux x86_64) | go | All scope, coexistence, ranking and mutation checks pass |
+| Static per-connection registration on the prefixed engine (Linux x86_64, SSE2) | go | All scope, coexistence, ranking and mutation checks pass |
 | Readers and confined/read-only sources | hold | Registration writes the schema (finding 1) |
 | Shipping in SQLiteSwift | hold | Needs a per-connection registration design, a prefix map for the extension's helpers (finding 4), the MIT notice (finding 6) and an owner decision |
-| macOS arm64 (NEON) | pending | CI job in this PR |
+| Static per-connection registration on the prefixed engine (macOS arm64, NEON) | go | Same checks pass on the hosted macos-26 runner; system SQLite 3.51.0 co-resident; 10,000 × 384 recall 1.0, p50/p95 9.1/15.8 ms; 84 unprefixed helpers (no SSE2 file symbols) |
 | Quantized scans, snapshots, cancellation, memory bounds, 100k+ rows | not yet measured | Next V1 steps |
