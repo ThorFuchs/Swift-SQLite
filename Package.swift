@@ -50,6 +50,8 @@ let package = Package(
         .library(name: "SQLiteSwiftServer", targets: ["SQLiteSwiftServer"]),
         // Record codecs for Swift-JSON values; switched on by the SwiftJSON trait.
         .library(name: "SQLiteSwiftJSON", targets: ["SQLiteSwiftJSON"]),
+        // Vector search with SQLite-Vector; the engine is compiled in by the SQLiteVector trait.
+        .library(name: "SQLiteSwiftVector", targets: ["SQLiteSwiftVector"]),
     ],
     // Every trait is off by default, so a consumer's dependency graph stays empty
     // unless it asks for a bridge.
@@ -62,6 +64,11 @@ let package = Package(
         .trait(
             name: "IsolatedEngine",
             description: "Link the vendored SQLite with sqliteswift_-prefixed symbols on every platform, isolated from any other SQLite in the process."
+        ),
+        .trait(
+            name: "SQLiteVector",
+            description: "Compile SQLite-Vector into the prefixed engine and register it on connections that declare vector columns (SQLiteSwiftVector).",
+            enabledTraits: ["IsolatedEngine"]
         ),
         .default(enabledTraits: []),
     ],
@@ -97,6 +104,23 @@ let package = Package(
             linkerSettings: [
                 .linkedLibrary("pthread", .when(platforms: [.linux])),
                 .linkedLibrary("m", .when(platforms: [.linux])),
+            ]
+        ),
+        // SQLite-Vector, unmodified (see Sources/CSQLiteSwiftVector/PROVENANCE.md),
+        // compiled against the prefixed engine with its own helpers prefixed too
+        // (Scripts/generate-vector-prefix.sh). Without the trait only stubs remain.
+        .target(
+            name: "CSQLiteSwiftVector",
+            exclude: ["vendor", "headers", "compat", "vector_prefix.h", "vector_symbols.h", "PROVENANCE.md"],
+            cSettings: isolatedEngineDefines + [
+                .define("SQLITESWIFT_VECTOR", .when(traits: ["SQLiteVector"])),
+                .headerSearchPath("compat"),
+                .headerSearchPath("headers"),
+                .headerSearchPath("vendor/sqlite-vector"),
+            ],
+            linkerSettings: [
+                .linkedLibrary("m", .when(platforms: [.linux])),
+                .linkedLibrary("pthread", .when(platforms: [.linux])),
             ]
         ),
         .target(
@@ -149,6 +173,19 @@ let package = Package(
                 "SQLiteSwift", "SQLiteSwiftModels",
                 .product(name: "JSON", package: "swift-json", condition: .when(traits: ["SwiftJSON"])),
             ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "SQLiteSwiftVector",
+            dependencies: [
+                "SQLiteSwift",
+                .target(name: "CSQLiteSwiftVector", condition: .when(traits: ["SQLiteVector"])),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SQLiteSwiftVectorTests",
+            dependencies: ["SQLiteSwiftVector", "SQLiteSwift", "SQLiteSwiftTesting"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
