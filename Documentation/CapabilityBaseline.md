@@ -47,15 +47,14 @@ record the result instead of assuming it.
 
 | Host | Toolchain | Configuration | Engine | `operational` | Missing |
 | --- | --- | --- | --- | --- | --- |
-| Linux x86_64 (Ubuntu 24.04) | Swift 6.4.2 | debug, release | vendored 3.54.1 | satisfied | `rtree`, `sqliteVector` |
+| Linux x86_64 (Ubuntu 24.04) | Swift 6.4.2 | debug, release, TSan | vendored 3.54.1 | satisfied | `rtree`, `sqliteVector` |
 | Linux arm64 | CI | | | not yet collected | |
 | macOS arm64 | CI | | system | not yet collected | |
 | iOS simulator, device | cross-compile only | | system | no runtime measurement | |
 
-Under ThreadSanitizer on Linux the probe passes, but TSan reports a data race inside
-the amalgamation's `unixOpen` (the `randomnessPid` check) when two connections open
-at the same moment. Unchanged `main` reports the same race in three test targets.
-SQLite's source comments call it harmless; it is recorded here, not suppressed.
+Under ThreadSanitizer on Linux the probe and the full suite pass with the CI
+suppressions (`TSAN_OPTIONS=suppressions=.github/tsan-linux.supp`); without them TSan
+reports SQLite's documented benign `unixOpen` race, as it does on unchanged `main`.
 
 A build is not a runtime measurement. Linux results say nothing about Apple's system
 SQLite.
