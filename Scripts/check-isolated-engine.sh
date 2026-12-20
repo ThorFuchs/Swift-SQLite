@@ -15,9 +15,16 @@ SCRATCH=.build/isolated
 Scripts/generate-isolated-prefix.sh --check
 swift build -c "$CONFIG" --traits IsolatedEngine --scratch-path "$SCRATCH" --target SQLiteSwift >/dev/null
 
-# Mach-O prefixes C names with "_"; strip it so both formats compare alike.
-defined() { nm -g --defined-only "$1" | awk 'NF == 3 { print $3 }' | sed 's/^_//'; }
-undefined() { nm -u "$1" | awk '{ print $NF }' | sed 's/^_//'; }
+# Mach-O prefixes C names with "_"; strip it so both formats compare alike. A Mach-O
+# name without it is not a C symbol (for example a literal asm label), so it is
+# marked with "!" and never counts as a match.
+if [ "$(uname)" = Darwin ]; then
+  cname() { sed -e 's/^_//' -e t -e 's/^/!/'; }
+else
+  cname() { cat; }
+fi
+defined() { nm -g --defined-only "$1" | awk 'NF == 3 { print $3 }' | cname; }
+undefined() { nm -u "$1" | awk '{ print $NF }' | cname; }
 objects() { find "$SCRATCH" -ipath "*$CONFIG*" -name '*.o' | grep -E "/$1(-[a-z]+)?\.build/" || true; }
 
 fail=0
@@ -40,7 +47,8 @@ for target in CSQLiteSwiftSupport SQLiteSwift; do
   refs=0; plain=0
   for o in $(objects "$target"); do
     refs=$((refs + $(undefined "$o" | grep -c '^sqliteswift_sqlite3' || true)))
-    plain=$((plain + $(undefined "$o" | grep -c '^sqlite3' || true)))
+    plain=$((plain + $(undefined "$o" | grep -c '^!\{0,1\}sqlite3' || true)))
+    plain=$((plain + $(undefined "$o" | grep -c '^!sqliteswift_sqlite3' || true)))
   done
   echo "$target: references $refs prefixed, $plain unprefixed"
   [ "$plain" -eq 0 ] && [ "$refs" -gt 0 ] || fail=1

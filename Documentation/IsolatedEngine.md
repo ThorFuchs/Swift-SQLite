@@ -27,7 +27,9 @@ same with and without it.
   those of the Linux build (`amalgamationDefines` in `Package.swift`).
 - `include/isolated_extname.h` holds one `#pragma redefine_extname` per symbol. The
   module header includes it before the unchanged `sqlite3.h`, so Swift keeps calling
-  `sqlite3_open_v2` and the linker sees `sqliteswift_sqlite3_open_v2`.
+  `sqlite3_open_v2` and the linker sees `sqliteswift_sqlite3_open_v2`. Swift takes
+  these names literally, so on Apple platforms the header names the Mach-O symbol
+  with its leading `_`.
 - The headers are reached through symlinks in `Sources/CSQLiteSwiftIsolated/vendor`.
   Through `Sources/CSQLiteSwift/include`, Clang would attribute them to the
   `CSQLiteSwift` module and import its unrenamed declarations. For the same reason
