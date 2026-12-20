@@ -30,6 +30,13 @@
 
 ### Tests
 
+- Documents in the relational model (#65): `DocumentCorpus` (authors, versioned
+  JSONB documents, derived tags and generated columns, each with a declared
+  authority) and `DocumentWorkloadTests` (CRUD, version-checked replace, partial
+  path updates, joins, array traversal, index use, deletes with RESTRICT and
+  CASCADE, absence versus JSON null, strict admission versus JSON5, byte-wise
+  member names, number precision, a failed multi-record write after reopen, a
+  migration). Test-only; `Documentation/DocumentWorkload.md` has the matrix.
 - JSON representations (#65, trait `SwiftJSON`): `JSONRepresentationTests` checks
   the boundaries between SQLite JSON text, JSONB, `.jsonText` and `.canonicalJSON`.
   It covers the typed refusal of JSONB by `.jsonText`, `json()` as the explicit
