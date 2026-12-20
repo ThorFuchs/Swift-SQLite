@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- `SQLiteConfiguration.rejectsDoubleQuotedStrings` (default `false`): turns off
+  double-quoted string literals (`SQLITE_DBCONFIG_DQS_DML` and `_DDL`) on the
+  writer and every reader, read back at open (`settingMismatch` otherwise). A
+  misspelled `"column"` then fails instead of becoming a string. Linux's vendored
+  engine is already compiled with `SQLITE_DQS=0`; Apple's system SQLite accepts
+  double-quoted strings unless the option is on.
+- `SQLiteEffectiveSettings.doubleQuotedStringLiterals`: whether the writer accepts
+  them.
+
 ### Toolchain
 
 - Swift 6.2 is the new floor (`swift-tools-version: 6.2`, was 6.4). No source
