@@ -50,10 +50,14 @@ public final class SQLiteTemporaryDirectory: Sendable {
     public init(prefix: String = "sqliteswift") throws {
         let base = FileManager.default.temporaryDirectory.path
         var template = Array("\(base)/\(prefix).XXXXXX".utf8CString)
-        guard let created = template.withUnsafeMutableBufferPointer({ mkdtemp($0.baseAddress!) }) else {
-            throw CocoaError(.fileWriteUnknown)
+        // Read the name while the buffer is alive: the pointer mkdtemp returns points
+        // into it and must not escape the closure.
+        let created = template.withUnsafeMutableBufferPointer { buffer -> String? in
+            guard let name = mkdtemp(buffer.baseAddress!) else { return nil }
+            return String(cString: name)
         }
-        path = String(cString: created)
+        guard let created else { throw CocoaError(.fileWriteUnknown) }
+        path = created
     }
 
     deinit { remove() }

@@ -35,6 +35,13 @@
   Apache-2.0 notice for SQLite-Vector and the MIT notice for its FP16 headers. See
   Documentation/VectorSearch.md.
 
+### Fixed
+
+- `SQLiteTemporaryDirectory` read the name `mkdtemp` returned after the template
+  buffer's lifetime had ended. Optimized builds could reuse that memory and crash
+  with "initialize overlapping range" (seen on the Swift 6.2.3 Linux job). The name
+  is now read inside the buffer's scope.
+
 ### Tests
 
 - Chunked assets (#70): `ChunkedAssetTests` stages immutable chunk rows of an
