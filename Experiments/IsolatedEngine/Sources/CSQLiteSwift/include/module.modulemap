@@ -1,0 +1,4 @@
+module CSQLiteSwift {
+    header "csqliteswift_isolated.h"
+    export *
+}
