@@ -48,13 +48,18 @@ record the result instead of assuming it.
 | Host | Toolchain | Configuration | Engine | `operational` | Missing |
 | --- | --- | --- | --- | --- | --- |
 | Linux x86_64 (Ubuntu 24.04) | Swift 6.4.2 | debug, release, TSan | vendored 3.54.1 | satisfied | `rtree`, `sqliteVector` |
-| Linux arm64 | CI | | | not yet collected | |
-| macOS arm64 | CI | | system | not yet collected | |
+| Linux arm64 | Swift 6.4 (CI) | debug | vendored 3.54.1 | satisfied | `rtree`, `sqliteVector` |
+| macOS arm64 (macos-26, GitHub-hosted) | Swift 6.4 (CI) | debug | system 3.51.0 | not satisfied: `dqsDisabled` | `dqsDisabled`, `sqliteVector` |
 | iOS simulator, device | cross-compile only | | system | no runtime measurement | |
 
 Under ThreadSanitizer on Linux the probe and the full suite pass with the CI
 suppressions (`TSAN_OPTIONS=suppressions=.github/tsan-linux.supp`); without them TSan
 reports SQLite's documented benign `unixOpen` race, as it does on unchanged `main`.
+
+On macOS the system SQLite is built with `DQS=3`: double-quoted strings that name no
+column become string literals in DML and DDL. The same probes otherwise pass, and
+`rtree` and the session extension are compiled in there, unlike the vendored Linux
+build.
 
 A build is not a runtime measurement. Linux results say nothing about Apple's system
 SQLite.
