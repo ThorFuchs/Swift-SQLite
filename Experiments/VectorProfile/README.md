@@ -84,12 +84,22 @@ These checks pass on every size:
    come from FP16 (MIT) without the license text, so shipping would add an MIT notice
    to THIRD_PARTY_NOTICES.md.
 
+## Remedies for findings 1–3 (checked by the probe)
+
+None of the three is a showstopper. Each has a remedy the probe verifies (`remedy.*` checks).
+
+| Finding | Cause (in the vendored source) | Remedy | Verified |
+| --- | --- | --- | --- |
+| 1. Registration fails on readers | `sqlite3_vector_init` runs `CREATE TABLE IF NOT EXISTS _sqliteai_vector`. `vector_init` itself only fills a per-connection, in-memory context and reads that table. Only `vector_quantize` writes metadata (`REPLACE INTO _sqliteai_vector`). | The writer creates the table once, in a migration (`vector_init` on the writer). Readers then register and call `vector_init` on each connection; neither writes. Registration runs before the connection's authorizer, as trusted setup, because the authorizer is consulted for `CREATE TABLE IF NOT EXISTS` even when the table exists. Quantization stays writer-only. Files without the table (sealed images, foreign files) refuse vector search instead of being written to. | `remedy.reader_after_writer_table`: query-only reader registers, initializes and returns the exact top-10; writes are still refused. `remedy.register_before_authorizer`: registration under a write-denying authorizer fails (`not authorized`); registered first, scans work under it and `vector_quantize` is refused. |
+| 2. Broken vectors stored | The extension never validates stored rows; it validates only query vectors. `vector_as_f32` accepts `nan` and overflow to infinity (`strtod`). | A pure-SQL `CHECK (typeof(emb) = 'blob' AND length(emb) = 4 * dimension)` on a `STRICT` table refuses short, long, NULL and text rows. Finiteness and zero norm cannot be read from BLOB bits in SQL. They go to the writer: SQLiteSwift would accept embeddings only as a typed value that checks dimension, finiteness and norm before binding. | `remedy.storage_check`: short, long, NULL and text are refused; NaN, infinity and zero norm pass the CHECK and need the writer. `vector_as_f32('[nan,…]')` yields a 16-byte BLOB. |
+| 3. Global top-k then filter loses hits | Inherent to top-k: the filter runs after the k rows are chosen. | Put the filter into the scan statement: streaming `vector_full_scan` (no `k`), then `WHERE`, `ORDER BY distance, id`, `LIMIT`. It is exact. It still computes every distance, because the virtual table takes no rowid constraint, so it costs about one full scan. For very selective scopes on large tables, a per-scope table with its own `vector_init` avoids the wasted work. | `rank.selective_filter` (matches the exact reference); `remedy.filtered_scan_cost` (p50, Linux x86_64 SSE2): 10k × 384 7.9 ms vs 5.7 ms global; 10k × 768 13.3 vs 11.1 ms; 100k × 384 86.8 vs 66.2 ms. |
+
 ## Go / hold
 
 | Profile | Verdict | Why |
 | --- | --- | --- |
 | Static per-connection registration on the prefixed engine (Linux x86_64, SSE2) | go | All scope, coexistence, ranking and mutation checks pass |
-| Readers and confined/read-only sources | hold | Registration writes the schema (finding 1) |
+| Readers and confined/read-only sources | go with remedy | Writer migration creates the metadata table; readers register before their authorizer (remedy 1) |
 | Shipping in SQLiteSwift | hold | Needs a per-connection registration design, a prefix map for the extension's helpers (finding 4), the MIT notice (finding 6) and an owner decision |
 | Static per-connection registration on the prefixed engine (macOS arm64, NEON) | go | Same checks pass on the hosted macos-26 runner; system SQLite 3.51.0 co-resident; 10,000 × 384 recall 1.0, p50/p95 9.1/15.8 ms; 84 unprefixed helpers (no SSE2 file symbols) |
 | Quantized scans, snapshots, cancellation, memory bounds, 100k+ rows | not yet measured | Next V1 steps |

@@ -291,6 +291,81 @@ let nullQuery = outcome { try writer.query("SELECT rowid FROM vector_full_scan('
 record("input.malformed", "observed", ["inserts": inserts, "scan": scanBad, "short_query": shortQuery,
        "dimension_mismatch_query": wrongDimension, "null_query": nullQuery])
 
+// MARK: - 6. Remedies for the three findings
+
+// Finding 1 (readers): the writer creates _sqliteai_vector once (a migration); readers
+// then register, and vector_init on a reader only fills the per-connection context
+// (reads _sqliteai_vector, writes nothing). Registration happens before the
+// connection's authorizer, as trusted setup.
+let readerSetup = try Connection(corpusPath)
+try readerSetup.execute("PRAGMA query_only = 1")
+var readerSteps: [String: String] = [:]
+readerSteps["register"] = outcome { try readerSetup.registerVector(); return "registered" }
+readerSteps["vector_init"] = outcome { try readerSetup.execute("SELECT vector_init('docs', 'emb', 'type=FLOAT32,dimension=\(dim),distance=COSINE')"); return "ok" }
+let readerHits = (try? readerSetup.ids("SELECT rowid FROM vector_full_scan('docs', 'emb', ?1, \(k))", [.blob(blob(queries[0].vector))])) ?? []
+readerSteps["write_refused"] = outcome { try readerSetup.execute("INSERT INTO docs(id, body, meta, emb) VALUES (-1, '', jsonb('{}'), x'')"); return "written" }
+check("remedy.reader_after_writer_table",
+      readerSteps["register"] == "ok: registered" && readerSteps["vector_init"] == "ok: ok"
+          && readerHits == exact(queries[0].vector, k) && readerSteps["write_refused"]?.hasPrefix("error") == true,
+      readerSteps.merging(["scan_matches_reference": "\(readerHits == exact(queries[0].vector, k))"]) { a, _ in a })
+
+/// Denies schema changes and writes, like a confined source would.
+let denyWrites: @convention(c) (UnsafeMutableRawPointer?, Int32, UnsafePointer<CChar>?, UnsafePointer<CChar>?,
+                                UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> Int32 = { _, action, _, _, _, _ in
+    // SQLITE_CREATE_TABLE 2, SQLITE_INSERT 18, SQLITE_UPDATE 23, SQLITE_DELETE 9
+    [2, 9, 18, 23].contains(action) ? SQLITE_DENY : SQLITE_OK
+}
+let authorizedBefore = try Connection(corpusPath)
+sqlite3_set_authorizer(authorizedBefore.handle, denyWrites, nil)
+let registerUnderAuthorizer = outcome { try authorizedBefore.registerVector(); return "registered" }
+let authorizedAfter = try Connection(corpusPath)
+try authorizedAfter.registerVector()
+try authorizedAfter.execute("SELECT vector_init('docs', 'emb', 'type=FLOAT32,dimension=\(dim),distance=COSINE')")
+sqlite3_set_authorizer(authorizedAfter.handle, denyWrites, nil)
+let scanUnderAuthorizer = outcome { try authorizedAfter.ids("SELECT rowid FROM vector_full_scan('docs', 'emb', ?1, \(k))", [.blob(blob(queries[0].vector))]).count }
+let quantizeUnderAuthorizer = outcome { try authorizedAfter.execute("SELECT vector_quantize('docs', 'emb')"); return "quantized" }
+check("remedy.register_before_authorizer", scanUnderAuthorizer == "ok: \(k)" && quantizeUnderAuthorizer.hasPrefix("error"),
+      ["register_with_authorizer_installed": registerUnderAuthorizer, "scan_after": scanUnderAuthorizer,
+       "quantize_after (writes metadata)": quantizeUnderAuthorizer])
+
+// Finding 2 (storage): a CHECK on type and length refuses wrong shapes in plain SQL;
+// finiteness and norm need the writer (or a SQL function) because SQL cannot read
+// float bits.
+try writer.execute("""
+    CREATE TABLE guarded(id INTEGER PRIMARY KEY,
+                         emb BLOB NOT NULL CHECK (typeof(emb) = 'blob' AND length(emb) = 16)) STRICT
+    """)
+var guarded: [String: String] = [:]
+for (index, (label, value)) in rowsIn.enumerated() {
+    guarded[label] = outcome { try writer.query("INSERT INTO guarded VALUES (?1, ?2)", [.integer(Int64(index + 1)), value]); return "stored" }
+}
+let jsonNaN = outcome { try writer.query("SELECT length(vector_as_f32('[nan, 0, 0, 0]'))").first.map { "\($0)" } ?? "" }
+let jsonInfinity = outcome { try writer.query("SELECT length(vector_as_f32('[1e999, 0, 0, 0]'))").first.map { "\($0)" } ?? "" }
+let shapeRefused = ["short", "long", "null", "text"].allSatisfy { guarded[$0]?.hasPrefix("error") == true }
+check("remedy.storage_check", shapeRefused && guarded["valid"] == "ok: stored",
+      ["inserts": guarded, "still_stored_needs_writer_validation": ["nan", "infinity", "zero_norm"].filter { guarded[$0] == "ok: stored" },
+       "vector_as_f32_nan": jsonNaN, "vector_as_f32_overflow": jsonInfinity])
+
+// Finding 3 (filters): the filtered streaming scan computes every distance, so it
+// costs one full scan, like a global top-k.
+var globalMs: [Double] = [], filteredMs: [Double] = []
+for q in queries {
+    let bound = [Value.blob(blob(q.vector))]
+    var start = Date()
+    _ = try writer.ids("SELECT rowid FROM vector_full_scan('docs', 'emb', ?1, \(k))", bound)
+    globalMs.append(Date().timeIntervalSince(start) * 1000)
+    start = Date()
+    _ = try writer.ids("""
+        SELECT d.id FROM vector_full_scan('docs', 'emb', ?1) AS v JOIN docs AS d ON d.id = v.rowid
+        WHERE d.meta ->> '$.tier' = 'gold' ORDER BY v.distance, d.id LIMIT \(k)
+        """, bound)
+    filteredMs.append(Date().timeIntervalSince(start) * 1000)
+}
+globalMs.sort(); filteredMs.sort()
+record("remedy.filtered_scan_cost", "observed",
+       ["global_topk_p50_ms": globalMs[globalMs.count / 2], "filtered_streaming_p50_ms": filteredMs[filteredMs.count / 2],
+        "filtered_streaming_p95_ms": filteredMs[filteredMs.count * 95 / 100]])
+
 // MARK: - Report
 
 let pageSize = try writer.query("PRAGMA page_size").first?.first
