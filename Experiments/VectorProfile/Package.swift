@@ -28,7 +28,7 @@ let package = Package(
         .target(
             name: "CVectorEngine",
             exclude: ["vendor", "headers", "compat", "vector_prefix.h"],
-            cSettings: engineDefines + [.headerSearchPath("compat"), .headerSearchPath("vendor/sqlite-vector")],
+            cSettings: engineDefines + [.headerSearchPath("compat"), .headerSearchPath("headers"), .headerSearchPath("vendor/sqlite-vector")],
             linkerSettings: [.linkedLibrary("m"), .linkedLibrary("pthread", .when(platforms: [.linux]))]
         ),
         .executableTarget(
