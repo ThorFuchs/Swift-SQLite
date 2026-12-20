@@ -330,11 +330,11 @@ struct KeyValueFixtureTests {
             let built = await caught {
                 try await database.write { (tx) throws(SQLiteError) in
                     try tx.executeRaw(
-                        "INSERT INTO kv_entries (map_id, key, payload) VALUES (?, ?, printf('%.*c', 5000, 'x'))",
+                        "INSERT INTO kv_entries (map_id, key, payload) VALUES (?, ?, hex(zeroblob(2500)))",
                         [.blob(mapA), .blob([0x02])])
                 }
             }
-            #expect(built?.code == .tooBig)                                    // refused by SQLITE_LIMIT_LENGTH
+            #expect(built?.code == .tooBig)                                    // 5000 hex digits: refused by SQLITE_LIMIT_LENGTH
             try await database.write { (tx) throws(SQLiteError) in
                 for key in UInt8(0)..<10 { try insert(tx, mapA, [key], Array(repeating: 0x62, count: 1000)) }
             }
