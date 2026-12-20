@@ -4,6 +4,14 @@
 
 ### Added
 
+- `SQLiteConfiguration.rejectsDoubleQuotedStrings` (default `false`): turns off
+  double-quoted string literals (`SQLITE_DBCONFIG_DQS_DML` and `_DDL`) on the
+  writer and every reader, read back at open (`settingMismatch` otherwise). A
+  misspelled `"column"` then fails instead of becoming a string. Linux's vendored
+  engine is already compiled with `SQLITE_DQS=0`; Apple's system SQLite accepts
+  double-quoted strings unless the option is on.
+- `SQLiteEffectiveSettings.doubleQuotedStringLiterals`: whether the writer accepts
+  them.
 - `IsolatedEngine` package trait (off by default, no dependency): links the
   vendored SQLite on every platform with its 269 external symbols renamed to
   `sqliteswift_sqlite3_*`, so the process can also load another SQLite without
