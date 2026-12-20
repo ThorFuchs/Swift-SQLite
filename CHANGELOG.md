@@ -4,6 +4,13 @@
 
 ### Added
 
+- `SQLiteTransaction.withBlob(table:column:rowID:writable:_:)` and `SQLiteBlob`:
+  transaction-scoped incremental BLOB I/O. Read ranges (also into a caller-owned
+  buffer) or overwrite ranges of a value after `zeroblob(n)`, without loading it
+  whole. The handle closes when the closure returns. Its size is fixed. It checks
+  cancellation and limits on every call. A changed row expires it with the new
+  `SQLiteError.Code.blobExpired`. Values stay bounded by `hardMaxResultBytes`;
+  Documentation/AssetIO.md shows the chunk-row pattern for larger assets.
 - `SQLiteConfiguration.rejectsDoubleQuotedStrings` (default `false`): turns off
   double-quoted string literals (`SQLITE_DBCONFIG_DQS_DML` and `_DDL`) on the
   writer and every reader, read back at open (`settingMismatch` otherwise). A
@@ -28,8 +35,20 @@
   Apache-2.0 notice for SQLite-Vector and the MIT notice for its FP16 headers. See
   Documentation/VectorSearch.md.
 
+### Fixed
+
+- `SQLiteTemporaryDirectory` read the name `mkdtemp` returned after the template
+  buffer's lifetime had ended. Optimized builds could reuse that memory and crash
+  with "initialize overlapping range" (seen on the Swift 6.2.3 Linux job). The name
+  is now read inside the buffer's scope.
+
 ### Tests
 
+- Chunked assets (#70): `ChunkedAssetTests` stages immutable chunk rows of an
+  object of unknown size over the row limit. It verifies length and SHA-256 in
+  one snapshot and publishes atomically. It covers random ranges, readers
+  during staging, resume after restart, verification failures, abandoned staging,
+  a cancelled writer and a full disk. `Experiments/AssetIO` measures up to 1 GiB.
 - Documents in the relational model (#65): `DocumentCorpus` (authors, versioned
   JSONB documents, derived tags and generated columns, each with a declared
   authority) and `DocumentWorkloadTests` (CRUD, version-checked replace, partial
