@@ -1,0 +1,61 @@
+name: Vector profile experiment
+
+# V1 (#66) experiment, not a release gate: runs Experiments/VectorProfile when it
+# or the isolated engine it builds on changes.
+on:
+  pull_request:
+    paths:
+      - "Experiments/VectorProfile/**"
+      - "Sources/CSQLiteSwiftIsolated/**"
+      - ".github/workflows/vector-profile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Vector profile / Linux x86_64
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: swift@sha256:31d14d727f4451f25e29bac9c42563a098c39ac66415e8bad970f48038e38aca
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify vendored sources
+        run: Experiments/VectorProfile/Scripts/verify-vendor.sh
+      - name: Probe (2,000 x 64 and 10,000 x 384)
+        working-directory: Experiments/VectorProfile
+        run: |
+          swift build -c release
+          .build/release/VectorProbe --n 2000 --dim 64 --queries 20
+          .build/release/VectorProbe --n 10000 --dim 384 --queries 50
+          Scripts/inventory.sh
+  macos:
+    name: Vector profile / macOS arm64
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Swift 6.4 with swiftly
+        run: |
+          curl -fsSL -o swiftly.pkg https://download.swift.org/swiftly/darwin/swiftly.pkg
+          installer -pkg swiftly.pkg -target CurrentUserHomeDirectory
+          ~/.swiftly/bin/swiftly init --quiet-shell-followup --assume-yes --skip-install
+          . ~/.swiftly/env.sh
+          swiftly install --use --assume-yes 6.4.2
+          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
+          rm swiftly.pkg
+      - name: Verify vendored sources
+        run: Experiments/VectorProfile/Scripts/verify-vendor.sh
+      - name: Probe (2,000 x 64 and 10,000 x 384)
+        working-directory: Experiments/VectorProfile
+        run: |
+          swift build -c release
+          .build/release/VectorProbe --n 2000 --dim 64 --queries 20
+          .build/release/VectorProbe --n 10000 --dim 384 --queries 50
+          Scripts/inventory.sh

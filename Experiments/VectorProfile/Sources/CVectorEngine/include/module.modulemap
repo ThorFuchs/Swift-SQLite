@@ -1,0 +1,4 @@
+module CVectorEngine {
+    header "cvectorengine.h"
+    export *
+}
