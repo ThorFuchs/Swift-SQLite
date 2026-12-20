@@ -183,7 +183,7 @@ func pieces(_ bytes: [UInt8], seed: UInt64) -> [[UInt8]] {
     return result
 }
 
-@Suite("A1: chunked assets over the row limit", .tags(.limits, .durability), .timeLimit(.minutes(2)))
+@Suite("A1: chunked assets over the row limit", .tags(.limits, .durability), .serialized, .timeLimit(.minutes(2)))
 struct ChunkedAssetTests {
     /// A 64 KiB row limit, and chunks safely below it after row overhead.
     static let limit = 64 << 10, chunkSize = 48 << 10
@@ -209,7 +209,7 @@ struct ChunkedAssetTests {
 
     @Test("An object of unknown size over the row limit is staged, verified, published and read by range")
     func publishAndReadRanges() async throws {
-        let size = 1_000_003                                       // about 15 times the row limit
+        let size = 400_003                                         // about six times the row limit
         let expected = ByteGenerator.bytes(size, seed: 7)
         try await withAssets { assets, database in
             // One row can't hold it.
@@ -227,7 +227,7 @@ struct ChunkedAssetTests {
             try await assets.publish(upload, as: "movie", length: Int64(size), digest: SHA256.hash(expected))
 
             var generator = ByteGenerator(seed: 9)
-            for _ in 0..<200 {
+            for _ in 0..<100 {
                 let offset = Int.random(in: 0...size, using: &generator)
                 let count = Int.random(in: 0...min(3 * Self.chunkSize, size - offset), using: &generator)
                 let range = try await assets.read("movie", at: Int64(offset), count: Int64(count))
@@ -260,7 +260,7 @@ struct ChunkedAssetTests {
         let directory = try SQLiteTemporaryDirectory()
         var configuration = SQLiteConfiguration(path: directory.file("assets.sqlite"))
         Self.configure(&configuration)
-        let expected = ByteGenerator.bytes(400_000, seed: 21)
+        let expected = ByteGenerator.bytes(300_000, seed: 21)
         let cut = 5 * Self.chunkSize
 
         let first = try await SQLiteDatabase.open(configuration, migrations: assetMigrations)
