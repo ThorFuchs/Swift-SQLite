@@ -119,6 +119,7 @@ public final class SQLiteDatabase: Sendable {
                 _ = try core.checkSchemaVersion(supported: migrations.count)
                 try core.applyFileIdentity(identity)
                 try core.configureWriter()
+                try core.registerExtensions()
                 if configuration.verifiesMigrationChecksums {
                     // Check what already ran before running anything new.
                     try core.reconcileMigrationChecksums(migrations)
@@ -127,6 +128,7 @@ public final class SQLiteDatabase: Sendable {
                 if configuration.verifiesMigrationChecksums {
                     try core.reconcileMigrationChecksums(migrations)
                 }
+                try core.initializeExtensions()
             }
             for index in 0..<configuration.readerCount {
                 let reader = try SQLiteConnection(role: .reader(index), configuration: configuration)
@@ -134,6 +136,8 @@ public final class SQLiteDatabase: Sendable {
                 try await reader.run { (core) throws(SQLiteError) in
                     try core.open()
                     try core.configureReader()
+                    try core.registerExtensions()
+                    try core.initializeExtensions()
                 }
             }
         } catch {
