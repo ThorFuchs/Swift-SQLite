@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Tests
+
+- Capability baseline (#63): `ProfileBaselineTests` probes the engine behind
+  SQLiteSwift with real SQL on a temporary database (STRICT tables, foreign keys,
+  disabled double-quoted string literals, bindings, ordering, joins, CTEs, window
+  functions, JSON text, JSONB, FTS5, result limits, operation budgets, blocked
+  extension loading) and checks that the runtime engine is the vendored
+  amalgamation on Linux. It reports each capability as pass, unsupported, denied
+  or fail, and fails explicitly when a requested profile is not satisfied (vector
+  search is the negative control). `SQLITE_PROFILE_REPORT=<file>` writes a
+  versioned JSON report without paths. Test-only: no public API change.
+
+### Documentation
+
+- AGENTS.md and CONTRIBUTING.md name both opt-in bridge products that may carry
+  external packages: `SQLiteSwiftServer` and `SQLiteSwiftJSON` (trait `SwiftJSON`).
+  The default dependency graph stays empty.
+
 ### Toolchain
 
 - Swift 6.2 is the new floor (`swift-tools-version: 6.2`, was 6.4). No source
