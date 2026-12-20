@@ -37,7 +37,9 @@
   integer precision, row and byte limits, cancellation, one snapshot per read and
   the read-only reader. `Experiments/SQLProjections` runs Swift-SQL output through
   `queryRaw` and compares it with hand-written SQL. Documentation/ReadProjections.md
-  records the mapping. Test-only: no API change.
+  records the mapping. With the `SQLiteVector` trait, `VectorProjectionTests` maps
+  a vector rank and a hybrid FTS5 plus vector ranking (reciprocal rank fusion)
+  and checks both against a Swift reference. Test-only: no API change.
 - JSON representations (#65, trait `SwiftJSON`): `JSONRepresentationTests` checks
   the boundaries between SQLite JSON text, JSONB, `.jsonText` and `.canonicalJSON`.
   It covers the typed refusal of JSONB by `.jsonText`, `json()` as the explicit

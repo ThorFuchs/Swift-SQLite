@@ -56,7 +56,7 @@ precision, limits, cancellation, snapshots and the read-only reader.
 bindings. Its output runs unchanged through `queryRaw`, and gives the same rows as
 the hand-written SQL, for every fixture in
 `Experiments/SQLProjections` (join, aggregate, window, JSON, FTS5 rank). Vector
-search (`vector_full_scan`) still needs explicit SQL. SQL text and bindings remain
+search (`vector_full_scan`) still needs explicit SQL; `Tests/SQLiteSwiftVectorTests/VectorProjectionTests.swift` maps a vector rank and a hybrid FTS5 plus vector ranking that way. SQL text and bindings remain
 authoritative either way. SQLiteSwift doesn't depend on Swift-SQL.
 
 ## Recommendation
