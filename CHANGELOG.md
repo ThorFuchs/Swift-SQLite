@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Tests
+
+- Documents in the relational model (#65): `DocumentCorpus` (authors, versioned
+  JSONB documents, derived tags and generated columns, each with a declared
+  authority) and `DocumentWorkloadTests` (CRUD, version-checked replace, partial
+  path updates, joins, array traversal, index use, deletes with RESTRICT and
+  CASCADE, absence versus JSON null, strict admission versus JSON5, byte-wise
+  member names, number precision, a failed multi-record write after reopen, a
+  migration). Test-only; `Documentation/DocumentWorkload.md` has the matrix.
+
 ### Toolchain
 
 - Swift 6.2 is the new floor (`swift-tools-version: 6.2`, was 6.4). No source
