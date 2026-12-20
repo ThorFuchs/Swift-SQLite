@@ -4,6 +4,16 @@
 
 ### Added
 
+- `SQLiteModelStore.projection(reading:limits:bufferSize:_:)` and
+  `SQLiteLiveProjection`: an asynchronous sequence that follows a read-only
+  projection of any shape (joins, aggregates, windows, search ranks). The caller
+  declares the SQL, mapping and the tables it reads; each element is a
+  `SQLiteProjectionSnapshot` with the value and the store sequence it was read at.
+  Bursts become one read, writes to other tables cause none, equal results are
+  skipped, and a full buffer or unknown commit outcome leads to a fresh read.
+- `SQLiteModelStore.requestResync()`: asks every subscriber, live records and live
+  projections to read a fresh snapshot after writes the store can't see (raw SQL,
+  another instance or process, sync or restore).
 - `SQLiteConfiguration.rejectsDoubleQuotedStrings` (default `false`): turns off
   double-quoted string literals (`SQLITE_DBCONFIG_DQS_DML` and `_DDL`) on the
   writer and every reader, read back at open (`settingMismatch` otherwise). A
