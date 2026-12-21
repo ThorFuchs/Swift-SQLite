@@ -49,7 +49,7 @@ record the result instead of assuming it.
 | --- | --- | --- | --- | --- | --- |
 | Linux x86_64 (Ubuntu 24.04) | Swift 6.4.2 | debug, release, TSan | vendored 3.54.1 | satisfied | `sqliteVector` |
 | Linux arm64 | Swift 6.4 (CI) | debug | vendored 3.54.1 | satisfied | `sqliteVector` |
-| macOS arm64 (macos-26, GitHub-hosted) | Swift 6.4 (CI) | debug | system 3.51.0 | not satisfied: `dqsDisabled` | `dqsDisabled`, `sqliteVector` |
+| macOS arm64 (macos-26, GitHub-hosted) | Swift 6.4 (CI) | debug | system 3.51.0 | not satisfied: `dqsDisabled` | `dqsDisabled`, `percentile`, `sqliteVector` |
 | iOS simulator, device | cross-compile only | | system | no runtime measurement | |
 
 Under ThreadSanitizer on Linux the probe and the full suite pass with the CI
@@ -58,8 +58,10 @@ reports SQLite's documented benign `unixOpen` race, as it does on unchanged `mai
 
 On macOS the system SQLite is built with `DQS=3`: double-quoted strings that name no
 column become string literals in DML and DDL. The same probes otherwise pass, and
-the session extension is compiled in there, unlike the vendored Linux build. The
-`mathFunctions` and `percentile` probes were added after that measurement.
+the session extension is compiled in there, unlike the vendored Linux build. On
+the same host the `mathFunctions` and `rtree` probes pass, while `percentile` is
+`unsupported` (no `median`): Apple's system SQLite 3.51.0 is not compiled with
+`SQLITE_ENABLE_PERCENTILE`. The `IsolatedEngine` trait provides it there.
 
 The vendored engine is compiled with `SQLITE_ENABLE_MATH_FUNCTIONS`,
 `SQLITE_ENABLE_PERCENTILE` and `SQLITE_ENABLE_RTREE`. The `rtree`, `mathFunctions`
