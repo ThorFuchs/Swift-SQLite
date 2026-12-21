@@ -24,7 +24,7 @@ for vector search, which is the point of the trait.
 | KVSQLite consumer | #69 | hold | hold | The consumer's own SQL-only key-value table stands in until Swift-KV publishes its SQLite adapter. |
 | Read queries | #67 | pass (6, 11 ms) | pass | Ordered join, rolling 7-day window and rank, and an indexed JSONB filter, each equal to a Swift computation. The plan uses the generated-column index. |
 | Typed projections | #67 | pass (3, 13 ms) | pass | Grouped rows map to Swift values exactly. Absent member, JSON null and SQL NULL stay distinct. Integers above 2^53 stay exact. A duplicate label is visible. |
-| Swift-SQL adapter | #67 | pass, separate graph | – | `SQLAdapterGraph` pins Swift-SQL at the revision of its draft PR #4 (trait `SQLiteAdapter`) and the same Swift-SQLite revision. The builder's ordered join and time-series report, run through `SQLSQLiteAdapter` in a caller-owned read, return exactly the hand-written SQL's raw rows. The graph holds Swift-SQL and Swift-SQLite only. |
+| Swift-SQL adapter | #67 | pass, separate graph | – | `SQLAdapterGraph` pins Swift-SQL main at `d09b2e0`, where the adapter became a trait product (trait `SQLiteAdapter`) and the same Swift-SQLite revision. The builder's ordered join and time-series report, run through `SQLSQLiteAdapter` in a caller-owned read, return exactly the hand-written SQL's raw rows. The graph holds Swift-SQL and Swift-SQLite only. |
 | Managed invalidation | #68 | pass (3, 7 ms) | pass | A live record query emits after writes it can see and stays quiet for others. |
 | Observed projections | #68 | hold | hold | The projection API is in an open pull request, not on the pinned revision. |
 | Lexical search | #66 | pass (4, 12 ms) | pass | FTS5 finds exactly the matching documents, ranks stably, follows edits, and passes `integrity-check`. |
@@ -106,6 +106,5 @@ cross-process observation (live queries see only this process's writes), or a re
   graph and need their own run of `run.sh`.
 - The held scenarios start as soon as their prerequisites land: the observed
   projection API, Swift-KV's adapter and an owner decision on the session extension.
-- The adapter graph pins an unmerged Swift-SQL revision; move the pin once its PR
-  merges. It always uses its pins: pointing Swift-SQLite at a local path while
+- The adapter graph always uses its pins: pointing Swift-SQLite at a local path while
   Swift-SQL names it by URL makes SwiftPM warn about an identity conflict.

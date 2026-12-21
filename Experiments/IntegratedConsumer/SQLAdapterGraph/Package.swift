@@ -14,7 +14,7 @@ let package = Package(
         .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git",
                  revision: "4665766575d4dbae3f78be390f66364b5041e24d"),
         .package(url: "https://github.com/ThorFuchs/Swift-SQL.git",
-                 revision: "de02e626919627fb94a904f134214f480110c210", traits: ["SQLiteAdapter"]),
+                 revision: "d09b2e072ed847e30fa23afa13f1a18ad591d1f3", traits: ["SQLiteAdapter"]),
     ],
     targets: [
         .executableTarget(name: "SQLAdapterConsumer", dependencies: [
