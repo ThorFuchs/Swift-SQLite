@@ -8,7 +8,7 @@ a fresh temporary directory. Nothing in it is part of the library.
 
 ```text
 cd Experiments/IntegratedConsumer
-./run.sh            # pinned revision, default graph and Vector graph, release, reports/*.json
+./run.sh            # pinned revision: default graph, Vector graph, Swift-SQL adapter graph
 ./run.sh --local    # the same against this checkout
 ```
 
@@ -24,7 +24,7 @@ for vector search, which is the point of the trait.
 | KVSQLite consumer | #69 | hold | hold | The consumer's own SQL-only key-value table stands in until Swift-KV publishes its SQLite adapter. |
 | Read queries | #67 | pass (6, 11 ms) | pass | Ordered join, rolling 7-day window and rank, and an indexed JSONB filter, each equal to a Swift computation. The plan uses the generated-column index. |
 | Typed projections | #67 | pass (3, 13 ms) | pass | Grouped rows map to Swift values exactly. Absent member, JSON null and SQL NULL stay distinct. Integers above 2^53 stay exact. A duplicate label is visible. |
-| Swift-SQL adapter | #67 | hold | hold | Query construction runs only in its own consumer graph; the adapter isn't remotely consumable yet. |
+| Swift-SQL adapter | #67 | pass, separate graph | – | `SQLAdapterGraph` pins Swift-SQL at the revision of its draft PR #4 (trait `SQLiteAdapter`) and the same Swift-SQLite revision. The builder's ordered join and time-series report, run through `SQLSQLiteAdapter` in a caller-owned read, return exactly the hand-written SQL's raw rows. The graph holds Swift-SQL and Swift-SQLite only. |
 | Managed invalidation | #68 | pass (3, 7 ms) | pass | A live record query emits after writes it can see and stays quiet for others. |
 | Observed projections | #68 | hold | hold | The projection API is in an open pull request, not on the pinned revision. |
 | Lexical search | #66 | pass (4, 12 ms) | pass | FTS5 finds exactly the matching documents, ranks stably, follows edits, and passes `integrity-check`. |
@@ -105,5 +105,7 @@ cross-process observation (live queries see only this process's writes), or a re
 - Only Linux x86_64 was measured. Apple platforms use the system SQLite in the default
   graph and need their own run of `run.sh`.
 - The held scenarios start as soon as their prerequisites land: the observed
-  projection API, Swift-KV's adapter, Swift-SQL's consumer graph and an owner decision
-  on the session extension.
+  projection API, Swift-KV's adapter and an owner decision on the session extension.
+- The adapter graph pins an unmerged Swift-SQL revision; move the pin once its PR
+  merges. It always uses its pins: pointing Swift-SQLite at a local path while
+  Swift-SQL names it by URL makes SwiftPM warn about an identity conflict.

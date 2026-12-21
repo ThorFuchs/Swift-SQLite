@@ -94,8 +94,6 @@ hold("kvsqlite-consumer", issue: "#69",
      "Swift-KV's SQLite adapter isn't published yet; this consumer uses its own SQL-only key-value fixture.")
 await run("read-queries", issue: "#67") { c, s in try await readQueries(c, path: s.path("store.sqlite")) }
 await run("typed-projections", issue: "#67") { c, s in try await typedProjections(c, path: s.path("store.sqlite")) }
-hold("swift-sql-adapter", issue: "#67",
-     "Query construction with Swift-SQL runs only in its own consumer graph; its adapter isn't remotely consumable yet.")
 await run("managed-invalidation", issue: "#68") { c, s in try await managedInvalidation(c, path: s.path("store.sqlite")) }
 hold("observed-projections", issue: "#68",
      "SQLiteModelStore.projection(reading:) is proposed in an open pull request, not on the pinned revision.")

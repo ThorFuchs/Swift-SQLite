@@ -45,3 +45,18 @@ PY
   echo "   release build $(( $(date +%s) - START )) s, binary $(( $(wc -c < "$BIN") / 1024 )) KiB"
   CONSUMER_SWIFT_SQLITE="$SOURCE" CONSUMER_TOOLCHAIN="$(swift --version 2>/dev/null | head -1)" "$BIN" --report "$HERE/reports/$GRAPH.json"
 done
+
+# The Swift-SQL adapter in its own graph (SQLAdapterGraph), always from its pins: a
+# local path for Swift-SQLite would clash with Swift-SQL's URL identity for it.
+ADAPTER="$WORK/.build-sql-adapter"
+swift package --package-path "$HERE/SQLAdapterGraph" --scratch-path "$ADAPTER" show-dependencies --format json > "$WORK/deps.json"
+python3 - "$WORK/deps.json" <<'PY'
+import json, sys
+deps = json.load(open(sys.argv[1]))["dependencies"]
+names = sorted(d["identity"] for d in deps)
+assert names == ["swift-sql", "swift-sqlite"], names
+print("   graph sql-adapter: swift-sql and swift-sqlite only")
+PY
+swift build --package-path "$HERE/SQLAdapterGraph" --scratch-path "$ADAPTER" -c release > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; exit 1; }
+echo "== Swift-SQL adapter graph (pinned)"
+"$ADAPTER/release/SQLAdapterConsumer"

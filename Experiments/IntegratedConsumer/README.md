@@ -14,6 +14,10 @@ swift run IntegratedConsumer                                   # default graph, 
 swift run --traits Vector --scratch-path .build/vector IntegratedConsumer
 ```
 
+`SQLAdapterGraph/` is a second, separate consumer: Swift-SQL (trait `SQLiteAdapter`)
+builds the fixture's join and time-series report, and the results must equal the
+hand-written SQL. It shares the fixture through symlinks and always uses its pins.
+
 `run.sh` checks that each graph contains Swift-SQLite and nothing else, records build
 time and size, and writes `reports/default.json` and `reports/Vector.json` (no paths).
 The binary exits nonzero if any scenario fails. Results and the capability matrix are
