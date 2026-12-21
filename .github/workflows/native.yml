@@ -123,3 +123,11 @@ jobs:
         run: |
           Scripts/check-vector-engine.sh
           swift test --traits SQLiteVector --scratch-path .build/vector
+      - name: Swift-JSON 1.x and 2.x (SwiftJSON trait, outside consumer)
+        run: |
+          Experiments/SwiftJSONCompatibility/run.sh --local
+          swift test --traits SwiftJSON --scratch-path .build/json --filter SQLiteSwiftJSONTests
+      - name: Swift-JSON 1.x and 2.x, iOS simulator build (Xcode toolchain)
+        run: |
+          SWIFT="$(xcrun --toolchain XcodeDefault --find swift)" Experiments/SwiftJSONCompatibility/run.sh --local --build-only \
+            --triple arm64-apple-ios18.0-simulator --sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)"
