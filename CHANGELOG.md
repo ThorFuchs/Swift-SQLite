@@ -65,6 +65,15 @@
   CASCADE, absence versus JSON null, strict admission versus JSON5, byte-wise
   member names, number precision, a failed multi-record write after reopen, a
   migration). Test-only; `Documentation/DocumentWorkload.md` has the matrix.
+- Capability baseline (#63): `ProfileBaselineTests` probes the engine behind
+  SQLiteSwift with real SQL on a temporary database (STRICT tables, foreign keys,
+  disabled double-quoted string literals, bindings, ordering, joins, CTEs, window
+  functions, JSON text, JSONB, FTS5, result limits, operation budgets, blocked
+  extension loading) and checks that the runtime engine is the vendored
+  amalgamation on Linux. It reports each capability as pass, unsupported, denied
+  or fail, and fails explicitly when a requested profile is not satisfied (vector
+  search is the negative control). `SQLITE_PROFILE_REPORT=<file>` writes a
+  versioned JSON report without paths. Test-only: no public API change.
 - JSON representations (#65, trait `SwiftJSON`): `JSONRepresentationTests` checks
   the boundaries between SQLite JSON text, JSONB, `.jsonText` and `.canonicalJSON`.
   It covers the typed refusal of JSONB by `.jsonText`, `json()` as the explicit
@@ -72,6 +81,12 @@
   canonical bytes read as text and not as JSONB, duplicate names and JSON5
   accepted by SQLite but refused by the codec, and NFC and NFD names kept
   distinct. `Documentation/JSONRepresentations.md` has the matrix. Test-only.
+
+### Documentation
+
+- AGENTS.md and CONTRIBUTING.md name both opt-in bridge products that may carry
+  external packages: `SQLiteSwiftServer` and `SQLiteSwiftJSON` (trait `SwiftJSON`).
+  The default dependency graph stays empty.
 
 ### Toolchain
 
