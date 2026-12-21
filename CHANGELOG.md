@@ -44,6 +44,14 @@
 
 ### Tests
 
+- Integrated profile (#72): `Experiments/IntegratedConsumer` is an outside SwiftPM
+  consumer pinned to a Swift-SQLite revision. It runs records, JSONB documents and a
+  scoped key-value mapping as one revision with rollback and reopen, joins, windows,
+  an indexed document filter, typed projections, live record queries, FTS5, vector
+  and hybrid search with stale-embedding exclusion (trait `Vector`), payload ranges,
+  reconstruction from a backup, and immutable, image and live read-only sources. The
+  default graph doubles as the negative consumer. Documentation/IntegratedProfile.md
+  has the capability matrix and an adoption proposal. No library change.
 - Chunked assets (#70): `ChunkedAssetTests` stages immutable chunk rows of an
   object of unknown size over the row limit. It verifies length and SHA-256 in
   one snapshot and publishes atomically. It covers random ranges, readers
