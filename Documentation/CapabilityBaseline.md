@@ -47,8 +47,8 @@ record the result instead of assuming it.
 
 | Host | Toolchain | Configuration | Engine | `operational` | Missing |
 | --- | --- | --- | --- | --- | --- |
-| Linux x86_64 (Ubuntu 24.04) | Swift 6.4.2 | debug, release, TSan | vendored 3.54.1 | satisfied | `rtree`, `sqliteVector` |
-| Linux arm64 | Swift 6.4 (CI) | debug | vendored 3.54.1 | satisfied | `rtree`, `sqliteVector` |
+| Linux x86_64 (Ubuntu 24.04) | Swift 6.4.2 | debug, release, TSan | vendored 3.54.1 | satisfied | `sqliteVector` |
+| Linux arm64 | Swift 6.4 (CI) | debug | vendored 3.54.1 | satisfied | `sqliteVector` |
 | macOS arm64 (macos-26, GitHub-hosted) | Swift 6.4 (CI) | debug | system 3.51.0 | not satisfied: `dqsDisabled` | `dqsDisabled`, `sqliteVector` |
 | iOS simulator, device | cross-compile only | | system | no runtime measurement | |
 
@@ -58,8 +58,12 @@ reports SQLite's documented benign `unixOpen` race, as it does on unchanged `mai
 
 On macOS the system SQLite is built with `DQS=3`: double-quoted strings that name no
 column become string literals in DML and DDL. The same probes otherwise pass, and
-`rtree` and the session extension are compiled in there, unlike the vendored Linux
-build.
+the session extension is compiled in there, unlike the vendored Linux build. The
+`mathFunctions` and `percentile` probes were added after that measurement.
+
+The vendored engine is compiled with `SQLITE_ENABLE_MATH_FUNCTIONS`,
+`SQLITE_ENABLE_PERCENTILE` and `SQLITE_ENABLE_RTREE`. The `rtree`, `mathFunctions`
+and `percentile` probes record these capabilities; no profile requires them.
 
 A build is not a runtime measurement. Linux results say nothing about Apple's system
 SQLite.
@@ -103,7 +107,10 @@ SQLite.
       "OMIT_DEPRECATED",
       "ENABLE_API_ARMOR",
       "MAX_EXPR_DEPTH=1000",
-      "ENABLE_FTS5"
+      "ENABLE_FTS5",
+      "ENABLE_MATH_FUNCTIONS",
+      "ENABLE_PERCENTILE",
+      "ENABLE_RTREE"
     ],
     "matchesVendored": true,
     "sourceID": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
@@ -133,6 +140,9 @@ SQLite.
       "define:ENABLE_API_ARMOR",
       "define:MAX_EXPR_DEPTH=1000",
       "define:ENABLE_FTS5",
+      "define:ENABLE_MATH_FUNCTIONS",
+      "define:ENABLE_PERCENTILE",
+      "define:ENABLE_RTREE",
       "vendored:3.54.1"
     ],
     "denied": [
@@ -140,7 +150,6 @@ SQLite.
     ],
     "failed": [],
     "missing": [
-      "rtree",
       "sqliteVector"
     ],
     "observed": [
@@ -152,9 +161,12 @@ SQLite.
       "joinGroupBy",
       "jsonText",
       "jsonb",
+      "mathFunctions",
       "operationBudget",
+      "percentile",
       "recursiveCTE",
       "resultLimits",
+      "rtree",
       "stableOrder",
       "strictTables",
       "windowFunctions"

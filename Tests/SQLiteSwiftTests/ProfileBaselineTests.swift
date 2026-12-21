@@ -304,8 +304,34 @@ enum CapabilityProbe {
     }
 
     static func rtree(_ tx: SQLiteTransaction) throws(SQLiteError) -> ProbeResult {
-        try tx.execute("CREATE VIRTUAL TABLE p_rtree USING rtree(id, x0, x1)")
-        return .pass("rtree module present")
+        try tx.execute("CREATE VIRTUAL TABLE p_rtree USING rtree(id, x0, x1, y0, y1)")
+        for (id, x0, x1) in [(1, 0.0, 2.0), (2, 5.0, 7.0), (3, 1.5, 6.0)] {
+            try tx.execute("INSERT INTO p_rtree VALUES (?, ?, ?, 0, 1)", [.integer(Int64(id)), .real(x0), .real(x1)])
+        }
+        let rows = try tx.query("SELECT id FROM p_rtree WHERE x1 >= ? AND x0 <= ? ORDER BY id", [.real(1.0), .real(1.8)])
+        guard rows.map({ $0.values.first ?? .null }) == [.integer(1), .integer(3)] else {
+            return .fail("range query returned \(texts(rows))")
+        }
+        return .pass("rtree range query, ids \(texts(rows))")
+    }
+
+    static func mathFunctions(_ tx: SQLiteTransaction) throws(SQLiteError) -> ProbeResult {
+        let row = try tx.queryOne("SELECT sqrt(16.0), pow(2, 10), floor(-1.5), round(pi(), 5)")
+        guard let row, row.values == [.real(4), .real(1024), .real(-2), .real(3.14159)] else {
+            return .fail("got \(row.map { texts([$0]) } ?? "-")")
+        }
+        return .pass("sqrt, pow, floor, pi")
+    }
+
+    static func percentile(_ tx: SQLiteTransaction) throws(SQLiteError) -> ProbeResult {
+        let row = try tx.queryOne("""
+            WITH t(v) AS (VALUES (1.0), (2.0), (3.0), (4.0))
+            SELECT median(v), percentile(v, 25), percentile_cont(v, 0.25), percentile_disc(v, 0.5) FROM t
+            """)
+        guard let row, row.values == [.real(2.5), .real(1.75), .real(1.75), .real(2)] else {
+            return .fail("got \(row.map { texts([$0]) } ?? "-")")
+        }
+        return .pass("median, percentile, percentile_cont, percentile_disc")
     }
 
     static func extensionLoadingBlocked(_ tx: SQLiteTransaction) throws(SQLiteError) -> ProbeResult {
@@ -339,7 +365,8 @@ enum CapabilityProbe {
                 ("strictTables", strictTables), ("foreignKeys", foreignKeys), ("dqsDisabled", dqsDisabled),
                 ("bindings", bindings), ("stableOrder", stableOrder), ("joinGroupBy", joinGroupBy),
                 ("recursiveCTE", recursiveCTE), ("windowFunctions", windowFunctions), ("jsonText", jsonText),
-                ("jsonb", jsonb), ("fts5", fts5), ("rtree", rtree),
+                ("jsonb", jsonb), ("fts5", fts5), ("rtree", rtree), ("mathFunctions", mathFunctions),
+                ("percentile", percentile),
                 ("extensionLoadingBlocked", extensionLoadingBlocked), ("sqliteVector", sqliteVector),
             ]
             for (name, body) in probes { features[name] = await run(database, body) }
@@ -518,6 +545,7 @@ enum CapabilityReport {
     static let manifestDefines = [
         "THREADSAFE=1", "DQS=0", "DEFAULT_MEMSTATUS=0", "OMIT_LOAD_EXTENSION", "OMIT_DEPRECATED",
         "ENABLE_API_ARMOR", "MAX_EXPR_DEPTH=1000", "ENABLE_FTS5",
+        "ENABLE_MATH_FUNCTIONS", "ENABLE_PERCENTILE", "ENABLE_RTREE",
     ]
 
     static func json(_ baseline: CapabilityBaseline) -> [String: Any] {
