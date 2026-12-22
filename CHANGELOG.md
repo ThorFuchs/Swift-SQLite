@@ -81,6 +81,10 @@
 
 ### Toolchain
 
+- Native CI checks documentation-only changes on Linux before allocating
+  macOS runners. Changes to implementation, tests and build inputs still
+  exercise both Apple toolchains.
+
 - CI: the Xcode-toolchain macOS job (`macOS / build, test, iOS cross-compile, docs`)
   moves from the maintainer's self-hosted Mac to GitHub-hosted `macos-26`, now that
   the repository is public. Its name, steps and schedule stay the same, so pull
