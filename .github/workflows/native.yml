@@ -33,6 +33,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Select the newest installed Xcode
+        # The image's default Xcode can lag behind; the Xcode-toolchain job tests the
+        # newest Apple toolchain the image offers (the swift.org job covers Swift 6.4).
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Selected $XCODE"
       - name: Toolchain
         run: |
           xcodebuild -version
