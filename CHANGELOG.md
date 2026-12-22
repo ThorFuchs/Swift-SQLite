@@ -44,6 +44,15 @@
 
 ### Tests
 
+- Recovery and changesets (#71): `Experiments/SessionChangesets` builds the vendored
+  amalgamation a second time with the session extension and tests capture and apply
+  (composite keys, `WITHOUT ROWID`, JSONB, incremental BLOB writes, chunk
+  replacement, omissions, replay, gaps, foreign keys, schema drift, rollback,
+  streaming, an oracle). `Experiments/Replication` runs a single writer next to
+  Litestream with a temporary file replica (seed, `kill -9`, deletes, point-in-time
+  restore, reseed). Neither changes the shipping engine or graph.
+  `Documentation/RecoveryAndChangesets.md` has the decisions for replication,
+  historical recovery and logical changesets.
 - Chunked assets (#70): `ChunkedAssetTests` stages immutable chunk rows of an
   object of unknown size over the row limit. It verifies length and SHA-256 in
   one snapshot and publishes atomically. It covers random ranges, readers
