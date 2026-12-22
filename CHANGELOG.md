@@ -44,6 +44,15 @@
 
 ### Tests
 
+- Recovery and changesets (#71): `Experiments/SessionChangesets` builds the vendored
+  amalgamation a second time with the session extension and tests capture and apply
+  (composite keys, `WITHOUT ROWID`, JSONB, incremental BLOB writes, chunk
+  replacement, omissions, replay, gaps, foreign keys, schema drift, rollback,
+  streaming, an oracle). `Experiments/Replication` runs a single writer next to
+  Litestream with a temporary file replica (seed, `kill -9`, deletes, point-in-time
+  restore, reseed). Neither changes the shipping engine or graph.
+  `Documentation/RecoveryAndChangesets.md` has the decisions for replication,
+  historical recovery and logical changesets.
 - Integrated profile (#72): `Experiments/IntegratedConsumer` is an outside SwiftPM
   consumer pinned to a Swift-SQLite revision. It runs records, JSONB documents and a
   scoped key-value mapping as one revision with rollback and reopen, joins, windows,
