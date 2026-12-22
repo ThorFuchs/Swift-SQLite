@@ -16,6 +16,9 @@ let amalgamationDefines: [CSetting] = [
     .define("SQLITE_MAX_EXPR_DEPTH", to: "1000", .when(platforms: [.linux])),
     .define("HAVE_USLEEP", to: "1", .when(platforms: [.linux])),
     .define("SQLITE_ENABLE_FTS5", .when(platforms: [.linux])),
+    .define("SQLITE_ENABLE_MATH_FUNCTIONS", .when(platforms: [.linux])),
+    .define("SQLITE_ENABLE_PERCENTILE", .when(platforms: [.linux])),
+    .define("SQLITE_ENABLE_RTREE", .when(platforms: [.linux])),
     .define("_GNU_SOURCE", .when(platforms: [.linux])),
 ]
 
@@ -31,6 +34,9 @@ let isolatedEngineDefines: [CSetting] = [
     .define("SQLITE_MAX_EXPR_DEPTH", to: "1000"),
     .define("HAVE_USLEEP", to: "1"),
     .define("SQLITE_ENABLE_FTS5"),
+    .define("SQLITE_ENABLE_MATH_FUNCTIONS"),
+    .define("SQLITE_ENABLE_PERCENTILE"),
+    .define("SQLITE_ENABLE_RTREE"),
     .define("_GNU_SOURCE", .when(platforms: [.linux])),
 ]
 
