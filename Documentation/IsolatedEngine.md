@@ -23,7 +23,7 @@ same with and without it.
 
 - `Sources/CSQLiteSwiftIsolated/engine.c` compiles the unmodified
   `Sources/CSQLiteSwift/sqlite3.c` after `isolated_prefix.h`, which defines each of
-  the engine's 269 external symbols to its prefixed name. The compile options are
+  the engine's 271 external symbols to its prefixed name. The compile options are
   those of the Linux build (`amalgamationDefines` in `Package.swift`).
 - `include/isolated_extname.h` holds one `#pragma redefine_extname` per symbol. The
   module header includes it before the unchanged `sqlite3.h`, so Swift keeps calling
@@ -57,7 +57,7 @@ amalgamation update; `--check` fails if the committed headers are out of date.
   with the full suite under the trait.
 
 Measured on Linux x86_64 with Swift 6.4.2: the full suite passes with the trait in
-debug, release and under ThreadSanitizer; the inventory shows 269 prefixed and 0
+debug, release and under ThreadSanitizer; the inventory shows 271 prefixed and 0
 unprefixed definitions, 74 prefixed and 0 unprefixed references from SQLiteSwift;
 the system SQLite 3.45.1 loads next to the vendored 3.54.1.
 
