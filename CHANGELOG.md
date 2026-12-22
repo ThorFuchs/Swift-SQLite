@@ -18,6 +18,16 @@
   cancellation and limits on every call. A changed row expires it with the new
   `SQLiteError.Code.blobExpired`. Values stay bounded by `hardMaxResultBytes`;
   Documentation/AssetIO.md shows the chunk-row pattern for larger assets.
+- `SQLiteModelStore.projection(reading:limits:bufferSize:_:)` and
+  `SQLiteLiveProjection`: an asynchronous sequence that follows a read-only
+  projection of any shape (joins, aggregates, windows, search ranks). The caller
+  declares the SQL, mapping and the tables it reads; each element is a
+  `SQLiteProjectionSnapshot` with the value and the store sequence it was read at.
+  Bursts become one read, writes to other tables cause none, equal results are
+  skipped, and a full buffer or unknown commit outcome leads to a fresh read.
+- `SQLiteModelStore.requestResync()`: asks every subscriber, live records and live
+  projections to read a fresh snapshot after writes the store can't see (raw SQL,
+  another instance or process, sync or restore).
 - `SQLiteConfiguration.rejectsDoubleQuotedStrings` (default `false`): turns off
   double-quoted string literals (`SQLITE_DBCONFIG_DQS_DML` and `_DDL`) on the
   writer and every reader, read back at open (`settingMismatch` otherwise). A
@@ -77,6 +87,15 @@
   restore, reseed). Neither changes the shipping engine or graph.
   `Documentation/RecoveryAndChangesets.md` has the decisions for replication,
   historical recovery and logical changesets.
+- Integrated profile (#72): `Experiments/IntegratedConsumer` is an outside SwiftPM
+  consumer pinned to a Swift-SQLite revision. It runs records, JSONB documents and a
+  scoped key-value mapping as one revision with rollback and reopen, joins, windows,
+  an indexed document filter, typed projections, live record queries, FTS5, vector
+  and hybrid search with stale-embedding exclusion (trait `Vector`), payload ranges,
+  reconstruction from a backup, and immutable, image and live read-only sources. The
+  default graph doubles as the negative consumer; a separate graph runs Swift-SQL's
+  SQLite adapter against the same fixture. Documentation/IntegratedProfile.md
+  has the capability matrix and an adoption proposal. No library change.
 - Chunked assets (#70): `ChunkedAssetTests` stages immutable chunk rows of an
   object of unknown size over the row limit. It verifies length and SHA-256 in
   one snapshot and publishes atomically. It covers random ranges, readers

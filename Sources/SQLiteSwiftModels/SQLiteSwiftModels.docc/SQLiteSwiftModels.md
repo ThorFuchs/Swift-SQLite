@@ -67,4 +67,6 @@ observable editing context in an app, see the `SQLiteSwiftModelContext` module.
 - ``SQLiteChangeOrigin``
 - ``SQLiteModelStore/ChangeLog``
 - ``SQLiteLiveRecords``
+- ``SQLiteLiveProjection``
+- ``SQLiteProjectionSnapshot``
 - ``SQLiteModelSchema``

@@ -1,0 +1,1 @@
+../../../Sources/IntegratedConsumer/Fixture.swift
