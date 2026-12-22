@@ -3,9 +3,9 @@
 # sanitizers, API-breakage check, documentation, developer kit) runs on Linux in
 # linux.yml; macOS runs what differs on Apple platforms: the build and tests against
 # the system SQLite and the iOS builds. Both jobs run on GitHub-hosted macOS. The
-# Xcode-toolchain job builds and cross-compiles on every pull request; its tests and
+# Xcode-toolchain job builds and cross-compiles on code changes; its tests and
 # Thread Sanitizer run on main, weekly and on demand, because the swift.org job
-# below already tests every pull request.
+# below already tests those changes.
 name: Native CI
 on:
   push:
@@ -21,7 +21,41 @@ concurrency:
   group: native-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  apple-changes:
+    name: Check native build inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      native: ${{ steps.diff.outputs.native }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          sparse-checkout: .github
+          persist-credentials: false
+      - id: diff
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Compare the PR merge result with its base, or the whole push.
+          # Unknown revisions, tags and manual/scheduled runs keep native tests.
+          native=true
+          if [[ "$GITHUB_REF" != refs/tags/* && "$BASE" =~ ^[0-9a-f]{40}$ ]] &&
+             git cat-file -e "$BASE^{commit}" 2>/dev/null &&
+             git diff --quiet --no-renames "$BASE" "$GITHUB_SHA" -- . \
+               ':(exclude,top,glob)README.md' \
+               ':(exclude,top,glob)CHANGELOG.md' \
+               ':(exclude,top,glob)CONTRIBUTING.md' \
+               ':(exclude,top,glob)Documentation/**/*.md' \
+               ':(exclude,top,glob)Sources/*/*.docc/**'; then
+            native=false
+          fi
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+
   macos:
+    needs: apple-changes
+    if: ${{ !cancelled() && needs.apple-changes.outputs.native != 'false' }}
     # The check name stays as branch protection requires it. GitHub-hosted, so pull
     # requests from forks run here too; nothing executes on a maintainer's machine.
     name: macOS / build, test, iOS cross-compile, docs
@@ -70,8 +104,10 @@ jobs:
           path: .build/ci/
 
   macos-hosted:
-    # GitHub-hosted macOS with the Swift 6.4 toolchain from swift.org. It runs for every
-    # pull request, including forks: the tests against Apple's system SQLite, which
+    needs: apple-changes
+    if: ${{ !cancelled() && needs.apple-changes.outputs.native != 'false' }}
+    # GitHub-hosted macOS with the Swift 6.4 toolchain from swift.org. It runs for code
+    # changes, including forks: the tests against Apple's system SQLite, which
     # is a different engine build than Linux's vendored amalgamation.
     name: macOS (GitHub-hosted) / build and test
     runs-on: macos-26
