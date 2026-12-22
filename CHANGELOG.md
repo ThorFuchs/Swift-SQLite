@@ -74,6 +74,16 @@
   or fail, and fails explicitly when a requested profile is not satisfied (vector
   search is the negative control). `SQLITE_PROFILE_REPORT=<file>` writes a
   versioned JSON report without paths. Test-only: no public API change.
+- Read-only projections (#67): `ReadProjectionTests` maps an aliased join, a
+  grouped aggregate, a window over dates, computed scalars, JSON (SQL NULL versus
+  JSON null versus a missing member) and an FTS5 rank by position with the existing
+  API. It covers zero rows, ties, duplicate and missing aliases, exact raw values,
+  integer precision, row and byte limits, cancellation, one snapshot per read and
+  the read-only reader. `Experiments/SQLProjections` runs Swift-SQL output through
+  `queryRaw` and compares it with hand-written SQL. Documentation/ReadProjections.md
+  records the mapping. With the `SQLiteVector` trait, `VectorProjectionTests` maps
+  a vector rank and a hybrid FTS5 plus vector ranking (reciprocal rank fusion)
+  and checks both against a Swift reference. Test-only: no API change.
 - JSON representations (#65, trait `SwiftJSON`): `JSONRepresentationTests` checks
   the boundaries between SQLite JSON text, JSONB, `.jsonText` and `.canonicalJSON`.
   It covers the typed refusal of JSONB by `.jsonText`, `json()` as the explicit

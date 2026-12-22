@@ -1,0 +1,29 @@
+name: SQL projections experiment
+
+# Q1 (#67) experiment, not a release gate: runs Experiments/SQLProjections, which
+# executes Swift-SQL output (pinned revision) through this checkout's raw query API.
+on:
+  pull_request:
+    paths:
+      - "Experiments/SQLProjections/**"
+      - "Sources/SQLiteSwift/**"
+      - ".github/workflows/sql-projections.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: SQL projections / Linux x86_64
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: swift@sha256:31d14d727f4451f25e29bac9c42563a098c39ac66415e8bad970f48038e38aca
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Emitted and hand-written projections
+        working-directory: Experiments/SQLProjections
+        run: swift test
