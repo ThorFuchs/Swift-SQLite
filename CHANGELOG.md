@@ -95,6 +95,9 @@
   moves from the maintainer's self-hosted Mac to GitHub-hosted `macos-26`, now that
   the repository is public. Its name, steps and schedule stay the same, so pull
   requests from forks run it too.
+- CI: that job now builds with swift.org's Swift 6.4.2 and the newest Xcode SDKs on
+  the image. The image's default Xcode 26.6 (Swift 6.3.3) crashes the compiler
+  while building the test target; the library itself builds.
 - Swift 6.2 is the new floor (`swift-tools-version: 6.2`, was 6.4). No source
   change: the full suite (254 tests) passes on Swift 6.2.0, 6.2.3 and 6.4, debug and
   release. CI gains a Linux job on 6.2.0 and 6.2.3. Trait floors: `Metrics` and
