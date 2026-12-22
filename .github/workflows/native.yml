@@ -3,7 +3,7 @@
 # sanitizers, API-breakage check, documentation, developer kit) runs on Linux in
 # linux.yml; macOS runs what differs on Apple platforms: the build and tests against
 # the system SQLite and the iOS builds. Both jobs run on GitHub-hosted macOS. The
-# Xcode-toolchain job builds and cross-compiles on every pull request; its tests and
+# Xcode-SDK job builds and cross-compiles on every pull request; its tests and
 # Thread Sanitizer run on main, weekly and on demand, because the swift.org job
 # below already tests every pull request.
 name: Native CI
@@ -34,39 +34,50 @@ jobs:
         with:
           persist-credentials: false
       - name: Select the newest installed Xcode
-        # The image's default Xcode can lag behind; the Xcode-toolchain job tests the
-        # newest Apple toolchain the image offers (the swift.org job covers Swift 6.4).
+        # The newest SDKs the image offers for macOS and the iOS cross-compiles.
         run: |
           ls -d /Applications/Xcode*.app
           XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
           echo "Selected $XCODE"
+      - name: Install Swift 6.4 with swiftly
+        # Xcode 26.6's Swift 6.3.3 crashes (signal 10 in MandatoryAllocBoxToStack) while
+        # compiling SQLiteSwiftTests, so the job builds with swift.org's Swift 6.4 and
+        # takes only the SDKs from Xcode.
+        run: |
+          curl -fsSL -o swiftly.pkg https://download.swift.org/swiftly/darwin/swiftly.pkg
+          installer -pkg swiftly.pkg -target CurrentUserHomeDirectory
+          ~/.swiftly/bin/swiftly init --quiet-shell-followup --assume-yes --skip-install
+          . ~/.swiftly/env.sh
+          swiftly install --use --assume-yes 6.4.2
+          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
+          rm swiftly.pkg
       - name: Toolchain
         run: |
           xcodebuild -version
-          xcrun swift --version
+          swift --version
           xcrun --sdk macosx --show-sdk-path
       - name: Verify the vendored SQLite amalgamation
         run: Scripts/verify-amalgamation.sh
       - name: Build (debug and release)
         run: |
-          xcrun swift build --build-tests
-          xcrun swift build -c release --scratch-path .build/release
-      - name: Test (macOS, Xcode toolchain; main, weekly, on demand)
+          swift build --build-tests
+          swift build -c release --scratch-path .build/release
+      - name: Test (macOS, Xcode SDK; main, weekly, on demand)
         if: env.FULL_RUN == 'true'
-        run: mkdir -p .build/ci && xcrun swift test --xunit-output .build/ci/xunit.xml
+        run: mkdir -p .build/ci && swift test --xunit-output .build/ci/xunit.xml
       - name: Test with Thread Sanitizer (main, weekly, on demand)
         if: env.FULL_RUN == 'true'
-        run: xcrun swift test --sanitize=thread --scratch-path .build/tsan
+        run: swift test --sanitize=thread --scratch-path .build/tsan
       - name: Cross-compile for iOS device (arm64-apple-ios18.0)
         run: |
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
-          xcrun swift build --build-tests --scratch-path .build/ios \
+          swift build --build-tests --scratch-path .build/ios \
             --triple arm64-apple-ios18.0 --sdk "$SDK"
       - name: Cross-compile for iOS simulator (arm64-apple-ios18.0-simulator)
         run: |
           SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
-          xcrun swift build --build-tests --scratch-path .build/iossim \
+          swift build --build-tests --scratch-path .build/iossim \
             --triple arm64-apple-ios18.0-simulator --sdk "$SDK"
       - name: Preserve test results
         if: always() && env.FULL_RUN == 'true'
