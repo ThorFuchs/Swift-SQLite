@@ -48,7 +48,9 @@ struct IsolatedEngineTests {
         await database.close()
         #expect(settings.sqliteVersion == expected)
         #expect(settings.compileOptions.contains("OMIT_LOAD_EXTENSION"))
-        #expect(settings.compileOptions.contains("ENABLE_FTS5"))
+        for option in ["ENABLE_FTS5", "ENABLE_MATH_FUNCTIONS", "ENABLE_PERCENTILE", "ENABLE_RTREE"] {
+            #expect(settings.compileOptions.contains(option), "compile option \(option) missing")
+        }
     }
 
     @Test("A second SQLite in the process keeps its own symbols")
