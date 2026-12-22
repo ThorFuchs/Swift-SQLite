@@ -84,6 +84,15 @@
   one snapshot and publishes atomically. It covers random ranges, readers
   during staging, resume after restart, verification failures, abandoned staging,
   a cancelled writer and a full disk. `Experiments/AssetIO` measures up to 1 GiB.
+- Key-value persistence witness (#69): `KeyValueFixtureTests` uses a disposable
+  STRICT, WITHOUT ROWID table (map identity, BLOB key, non-null TEXT payload) on
+  raw transactions. It covers exact bytes (NFC versus NFD, embedded NUL, empty
+  key and payload), byte ordering, isolated maps, absence versus JSON `null`
+  versus SQL NULL, insert-only, update-only, in-place UPSERT, remove with the
+  prior value, batch rollback, reopen, a migration, size and read limits, and an
+  uncertain commit that is never retried. Test-only;
+  `Documentation/KeyValuePersistence.md` has the matrix and the consumer's
+  checks.
 - Documents in the relational model (#65): `DocumentCorpus` (authors, versioned
   JSONB documents, derived tags and generated columns, each with a declared
   authority) and `DocumentWorkloadTests` (CRUD, version-checked replace, partial
