@@ -145,6 +145,36 @@ changes it. Bursts are coalesced into one read, unchanged results are skipped, a
 a full buffer leads to a fresh read instead of a gap. The sequence ends when its
 task is cancelled or the store closes.
 
+## Live projections: joins, aggregates and ranks
+
+``SQLiteModelStore/projection(reading:limits:bufferSize:_:)`` follows any read-only
+query the same way. You write the SQL, map the rows to an `Equatable` value and name
+the tables the query reads; nothing is inferred from the SQL:
+
+```swift
+let tallies = store.projection(reading: ["articles", "readings"]) { tx throws(SQLiteError) in
+    try tx.query("""
+        SELECT a.title, count(r.id) FROM articles AS a
+        LEFT JOIN readings AS r ON r.note = a.id GROUP BY a.id ORDER BY a.title
+        """, limits: SQLiteQueryLimits(maxRows: 500))
+      .map { row throws(SQLiteError) in Tally(title: try row.text(0), readings: try row.integer(1)) }
+}
+for try await snapshot in tallies { try await send(snapshot.value) }
+```
+
+Each element carries the store sequence it was read at, which never goes back. A
+committed batch that touches a declared table leads to at most one new read, a
+burst to one read, and a batch for any other table to none. Equal results are not
+emitted, a rolled-back batch publishes nothing, and a full buffer or an unknown
+commit outcome leads to a fresh read. Row and byte limits belong to the queries in
+the closure; `limits` bounds each read's time and instructions.
+
+The store sees only batches written through it. After raw SQL through the database,
+a write by another store or `SQLiteDatabase` instance on the same file, another
+process, or applying a sync or a restore, call ``SQLiteModelStore/requestResync()``:
+every live result and subscription then reads a fresh snapshot. The projection
+doesn't parse SQL, so a table missing from `reading` is a stale result, not an error.
+
 ## Resume after a restart
 
 Give the store a ``SQLiteModelStore/ChangeLog`` (and add
