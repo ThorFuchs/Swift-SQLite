@@ -83,7 +83,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-distributed-tracing.git", from: "1.7.4"),
         .package(url: "https://github.com/apple/swift-log.git", from: "1.17.0"),
         .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", from: "2.13.0"),
-        .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", from: "1.10.0"),
+        .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", "1.10.0"..<"3.0.0"),
     ],
     targets: [
         // Pinned, unmodified SQLite amalgamation. `shim.c` compiles it on Linux only;

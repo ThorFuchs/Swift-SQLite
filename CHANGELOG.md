@@ -52,6 +52,18 @@
   Apache-2.0 notice for SQLite-Vector and the MIT notice for its FP16 headers. See
   Documentation/VectorSearch.md.
 
+### Changed
+
+- The `SwiftJSON` trait accepts Swift-JSON 2.x next to 1.x (`1.10.0..<3.0.0`, was
+  `1.10.0..<2.0.0`) (#89). A package that pins Swift-JSON 2.0.0 could not resolve with
+  the trait on. No API change, and the graph without the trait stays empty. A package
+  that uses the trait without declaring Swift-JSON itself moves to 2.x on its next
+  `swift package update`; declare `from: "1.14.1"` to stay on 1.x.
+- `.json(T.self)` with Swift-JSON 2.x also reads `Decimal` and `URL` values that 1.x
+  stored as objects, so existing rows stay readable. Reading doesn't rewrite a row; the
+  next save stores the 2.x form, which 1.x can't read. Migration notes:
+  Documentation/JSONRepresentations.md.
+
 ### Fixed
 
 - `SQLiteTemporaryDirectory` read the name `mkdtemp` returned after the template
@@ -61,6 +73,11 @@
 
 ### Tests
 
+- Swift-JSON 1.x and 2.x (#89): `JSONCompatibilityTests` checks rows stored by 1.x,
+  integers beyond 2^53, long decimals, look-alike names, empty and null values,
+  malformed input, limits, the canonical contract, rollback, reopen and original bytes
+  in a BLOB. `Experiments/SwiftJSONCompatibility` resolves and tests four outside
+  graphs with and without the trait; CI runs it on Linux and macOS.
 - Recovery and changesets (#71): `Experiments/SessionChangesets` builds the vendored
   amalgamation a second time with the session extension and tests capture and apply
   (composite keys, `WITHOUT ROWID`, JSONB, incremental BLOB writes, chunk
@@ -146,8 +163,8 @@
   change: the full suite (254 tests) passes on Swift 6.2.0, 6.2.3 and 6.4, debug and
   release. CI gains a Linux job on 6.2.0 and 6.2.3. Trait floors: `Metrics` and
   `Tracing` from 6.2.0; `Logging` and `ServiceLifecycle` from 6.2.3 (swift-log 1.17
-  and later use `@nonexhaustive`, which 6.2.0 rejects); `SwiftJSON` still needs 6.4
-  until Swift-JSON lowers its own tools version. With every trait off, SwiftPM
+  and later use `@nonexhaustive`, which 6.2.0 rejects); `SwiftJSON` from 6.2.3 with
+  Swift-JSON 1.14.1 or later (older ones declare 6.4). With every trait off, SwiftPM
   fetches no dependency.
 - Swift 6.2.x debug builds can crash the compiler (IRGen, signal 11) on
   `catch SQLiteError.Code.x { ... }` when the `catch` body contains `try await`.

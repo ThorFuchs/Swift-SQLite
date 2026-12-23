@@ -26,6 +26,9 @@ struct Event: SQLiteRecord {
 }
 ```
 
+The trait works with Swift-JSON 1.10 or later and with 2.x. Declare Swift-JSON in your
+own manifest to choose the major version; without that, SwiftPM picks the newest.
+
 Both store compact JSON text with numbers exactly as written, so SQLite's JSON
 functions work on the columns: filter with `payload ->> '$.status' = ?`, search
 arrays with `json_each`, and index a path. Records come back through
@@ -40,6 +43,11 @@ would change its exact value; reading refuses bytes that aren't canonical.
 ```swift
 static let bodyColumn = SQLiteColumn("body", \Document.body, .canonicalJSON)
 ```
+
+Swift-JSON 1.x and 2.x store `Decimal` and `URL` in a `Codable` type differently: 1.x
+as an object, 2.x as a number and a string. With 2.x, `.json(T.self)` reads both, so
+rows written with 1.x stay readable. With 1.x it can't read what 2.x wrote. A type
+whose `init(from:)` hides a decoding error (`try?`) hides this one too.
 
 Reading is strict: invalid JSON, a JSONB BLOB written by SQL, or NULL in a
 non-optional column throws `invalidStoredValue` naming the column. Use

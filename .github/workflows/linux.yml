@@ -66,8 +66,8 @@ jobs:
           path: .build/ci/
 
   swift-6-2:
-    # The declared floor: swift-tools-version 6.2. Swift-JSON (SwiftJSON trait)
-    # declares 6.4, so that trait is left out here. swift-log 1.17 and later use
+    # The declared floor: swift-tools-version 6.2. The SwiftJSON
+    # trait has its own job (swift-json) on 6.2.3 and 6.4. swift-log 1.17 and later use
     # @nonexhaustive, which Swift 6.2.0 rejects, so the Logging and
     # ServiceLifecycle traits are tested from 6.2.3 on.
     name: Linux / Swift ${{ matrix.swift }} (floor)
@@ -101,6 +101,40 @@ jobs:
         run: |
           swift test --traits "${{ matrix.traits }}" \
             --scratch-path .build/traits --filter SQLiteSwiftServerTests
+
+  swift-json:
+    # The SwiftJSON trait supports Swift-JSON 1.10 or later and 2.x. An outside consumer
+    # resolves and tests each graph; the codec suite then runs on the oldest version the
+    # toolchain can build (`--enable-all-traits` above resolves the newest).
+    name: Linux / Swift-JSON 1.x and 2.x (Swift ${{ matrix.swift }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - swift: "6.4"
+            oldest: 1.10.0
+            image: swift@sha256:31d14d727f4451f25e29bac9c42563a098c39ac66415e8bad970f48038e38aca
+          - swift: 6.2.3
+            oldest: 1.14.1
+            # swift:6.2.3-noble
+            image: swift@sha256:6dd90eb2359663a2cde8f03e9951f488b23134b3b8fce20e9dcb6cada75dd803
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python for the graph check
+        run: command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
+      - name: Outside consumer, one clean graph each
+        run: Experiments/SwiftJSONCompatibility/run.sh --local
+      - name: Codec tests on Swift-JSON ${{ matrix.oldest }}
+        run: |
+          swift package --traits SwiftJSON resolve
+          swift package --traits SwiftJSON resolve swift-json --version ${{ matrix.oldest }}
+          swift test --traits SwiftJSON --filter SQLiteSwiftJSONTests
 
   api-and-docs:
     # Platform-independent checks that ran on macOS before: the API-breakage check

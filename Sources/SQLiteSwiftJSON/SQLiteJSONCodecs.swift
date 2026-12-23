@@ -77,6 +77,11 @@ extension SQLiteCodec where Value == JSON {
 extension SQLiteCodec where Value: Codable & Sendable {
     /// A `Codable` value stored as JSON text through Swift-JSON's exact coding: numbers
     /// keep their exact value and SQLite's JSON functions work on the column.
+    ///
+    /// Swift-JSON 1.x and 2.x spell some values differently (`1e2` and `100`), and
+    /// store `Decimal` and `URL` differently: 1.x as an object, 2.x as a number and a
+    /// string. With Swift-JSON 2.x the codec reads both forms and writes the 2.x form;
+    /// reading never changes the stored row. With 1.x it reads only the object form.
     public static func json(_ type: Value.Type) -> SQLiteCodec<Value> {
         SQLiteCodec(
             storage: "TEXT (JSON, \(Value.self))",
@@ -95,7 +100,7 @@ extension SQLiteCodec where Value: Codable & Sendable {
                 case .failure(let failure): throw CodecFailure(failure.reason)
                 }
                 do {
-                    return try JSONValueDecoder().decode(Value.self, from: json)
+                    return try decodeStoredValue(Value.self, from: json)
                 } catch {
                     throw CodecFailure("JSON doesn't decode as \(Value.self): \(error)")
                 }
