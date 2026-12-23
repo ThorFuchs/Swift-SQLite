@@ -3,13 +3,13 @@
 | Field | Value |
 | --- | --- |
 | Product | SQLite amalgamation |
-| Version | 3.54.1 (`SQLITE_VERSION_NUMBER` 3054001) |
-| Source URL | https://sqlite.org/2026/sqlite-amalgamation-3540100.zip |
-| Archive SHA3-256 (as published on sqlite.org/download.html) | `92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30` |
-| Archive SHA-256 | `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9` |
-| `sqlite3.c` SHA-256 | `0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52` |
-| `include/sqlite3.h` SHA-256 | `d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c` |
-| Retrieved | 2026-11-11 |
+| Version | 3.55.0 (`SQLITE_VERSION_NUMBER` 3055000) |
+| Source URL | https://sqlite.org/2026/sqlite-amalgamation-3550000.zip |
+| Archive SHA3-256 (as published on sqlite.org/download.html) | `d1ae05ff834bde94ce8d795034d3727ea12fae09711b96703539ba580b824214` |
+| Archive SHA-256 | `c3408626159420e3096ff78825648787eb92e3e1250ecbae1ea096cfeb1fd782` |
+| `sqlite3.c` SHA-256 | `d16663a4682aed21b2e595c68d94758b94c1efba655636093cf18f12b4c1df5a` |
+| `include/sqlite3.h` SHA-256 | `40f64c4288bb9ec835d5f8926bfcbb610e715af625d4041a4d82beaaa3945ed6` |
+| Retrieved | 2026-12-23 |
 | License | Public domain (see below) |
 
 ## What is vendored

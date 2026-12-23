@@ -17,5 +17,5 @@ check() {
   fi
   echo "OK $2 $actual"
 }
-check 0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52 Sources/CSQLiteSwift/sqlite3.c
-check d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c Sources/CSQLiteSwift/include/sqlite3.h
+check d16663a4682aed21b2e595c68d94758b94c1efba655636093cf18f12b4c1df5a Sources/CSQLiteSwift/sqlite3.c
+check 40f64c4288bb9ec835d5f8926bfcbb610e715af625d4041a4d82beaaa3945ed6 Sources/CSQLiteSwift/include/sqlite3.h

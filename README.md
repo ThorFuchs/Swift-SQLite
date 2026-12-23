@@ -108,7 +108,7 @@ flowchart BT
 | **Products** | `SQLiteSwift` (the library) and `SQLiteSwiftTesting` (conformance kit and test helpers); opt-in model layer: `SQLiteSwiftModels` and `SQLiteSwiftModelContext`; server bridges: `SQLiteSwiftServer`; Swift-JSON codecs: `SQLiteSwiftJSON`; vector search: `SQLiteSwiftVector` (Documentation/VectorSearch.md) |
 | **Platforms** | macOS 15+, iOS 18+, Linux (x86_64 and arm64) |
 | **Toolchain** | Swift 6.2 or later (CI: 6.2.0, 6.2.3, 6.4; the `Logging` and `ServiceLifecycle` traits need 6.2.3; `SwiftJSON` works from 6.2.3 with Swift-JSON 1.14.1 or later, older ones need 6.4), Swift 6 language mode, strict concurrency, typed throws |
-| **SQLite** | The system SQLite on Apple platforms; a pinned, unmodified SQLite 3.54.1 amalgamation on Linux ([provenance](Sources/CSQLiteSwift/PROVENANCE.md)) |
+| **SQLite** | The system SQLite on Apple platforms; a pinned, unmodified SQLite 3.55.0 amalgamation on Linux ([provenance](Sources/CSQLiteSwift/PROVENANCE.md)) |
 | **Dependencies** | None by default. The opt-in traits `Metrics`, `Tracing`, `Logging` and `ServiceLifecycle` add swift-metrics, swift-distributed-tracing, swift-log and swift-service-lifecycle, and `SwiftJSON` adds Swift-JSON (1.10 or later, or 2.x); without them SwiftPM resolves nothing |
 
 ## How it works
