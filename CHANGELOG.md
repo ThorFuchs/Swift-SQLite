@@ -73,6 +73,9 @@
 
 ### Tests
 
+- Integrated profile (#72): the observed-projections scenario now runs instead of
+  being held. It follows an aggregate through `SQLiteModelStore.projection(reading:)`
+  and `requestResync()`. Both consumer graphs are pinned to main `80110a7`.
 - Swift-JSON 1.x and 2.x (#89): `JSONCompatibilityTests` checks rows stored by 1.x,
   integers beyond 2^53, long decimals, look-alike names, empty and null values,
   malformed input, limits, the canonical contract, rollback, reopen and original bytes

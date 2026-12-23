@@ -15,7 +15,7 @@ cd Experiments/IntegratedConsumer
 ## Capability matrix
 
 Measured on Linux x86_64 with Swift 6.4.2, release builds, Swift-SQLite pinned at
-`4665766` (main after #73), SQLite 3.54.1. Both graphs gave the same verdicts except
+`80110a7` (main after #82 and #90), SQLite 3.54.1. Both graphs gave the same verdicts except
 for vector search, which is the point of the trait.
 
 | Scenario | Issue | Default graph | `Vector` trait | What it proves |
@@ -26,7 +26,7 @@ for vector search, which is the point of the trait.
 | Typed projections | #67 | pass (3, 13 ms) | pass | Grouped rows map to Swift values exactly. Absent member, JSON null and SQL NULL stay distinct. Integers above 2^53 stay exact. A duplicate label is visible. |
 | Swift-SQL adapter | #67 | pass, separate graph | – | `SQLAdapterGraph` pins Swift-SQL main at `d09b2e0`, where the adapter became a trait product (trait `SQLiteAdapter`) and the same Swift-SQLite revision. The builder's ordered join and time-series report, run through `SQLSQLiteAdapter` in a caller-owned read, return exactly the hand-written SQL's raw rows. The graph holds Swift-SQL and Swift-SQLite only. |
 | Managed invalidation | #68 | pass (3, 7 ms) | pass | A live record query emits after writes it can see and stays quiet for others. |
-| Observed projections | #68 | hold | hold | The projection API is in an open pull request, not on the pinned revision. |
+| Observed projections | #68 | pass (6, 12 ms) | pass | An aggregate over `tasks` through `projection(reading:)`: the first element is the current result, a store batch on a declared table leads to a new read, a write to another table or one that leaves the result unchanged emits nothing, and `requestResync()` picks up a raw SQL write the store can't see. Snapshot sequences never decrease. |
 | Lexical search | #66 | pass (4, 12 ms) | pass | FTS5 finds exactly the matching documents, ranks stably, follows edits, and passes `integrity-check`. |
 | Vector and hybrid search | #66 | pass: fails explicitly (4, 5 ms) | pass (7, 17 ms) | With the trait: exact top-k equal to a Swift cosine reference, exact ties ordered by id, hybrid ranking equal to reciprocal rank fusion recomputed in Swift. Stale embeddings are counted and never ranked. Without it: `isAvailable` is false, declaring vector columns fails the open with `invalidConfiguration`, and a vector query is an error, never an empty result. |
 | Payload ranges | #70 | pass (4, 31 ms) | pass | A 3 MiB asset filled and read in 64 KiB parts through `withBlob`. Ranges past the end are refused, a changed row expires the handle, and a whole-value select stays within the default budget. |
@@ -104,7 +104,7 @@ cross-process observation (live queries see only this process's writes), or a re
 
 - Only Linux x86_64 was measured. Apple platforms use the system SQLite in the default
   graph and need their own run of `run.sh`.
-- The held scenarios start as soon as their prerequisites land: the observed
-  projection API, Swift-KV's adapter and an owner decision on the session extension.
+- The held scenarios start as soon as their prerequisites land: Swift-KV's adapter
+  and an owner decision on the session extension.
 - The adapter graph always uses its pins: pointing Swift-SQLite at a local path while
   Swift-SQL names it by URL makes SwiftPM warn about an identity conflict.
