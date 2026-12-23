@@ -5,7 +5,7 @@ replace the terms of the material below.
 
 | Material | Where | Distribution and license |
 | --- | --- | --- |
-| SQLite amalgamation 3.54.1 (`sqlite3.c`, `sqlite3.h`) | `Sources/CSQLiteSwift/` | Vendored byte-for-byte from https://sqlite.org/2026/sqlite-amalgamation-3540100.zip; compiled on Linux only. **Public domain.** Hashes and update steps are in [PROVENANCE.md](Sources/CSQLiteSwift/PROVENANCE.md); `Scripts/verify-amalgamation.sh` checks them. |
+| SQLite amalgamation 3.55.0 (`sqlite3.c`, `sqlite3.h`) | `Sources/CSQLiteSwift/` | Vendored byte-for-byte from https://sqlite.org/2026/sqlite-amalgamation-3550000.zip; compiled on Linux only. **Public domain.** Hashes and update steps are in [PROVENANCE.md](Sources/CSQLiteSwift/PROVENANCE.md); `Scripts/verify-amalgamation.sh` checks them. |
 | SQLite-Vector 1.2.0 (`src/`, `LICENSE.md`) | `Sources/CSQLiteSwiftVector/vendor/sqlite-vector/` | Vendored unmodified from https://github.com/sqliteai/sqlite-vector at `2c472d49162238eac8d10f99f69ed6318b0f80d4`; compiled only with the `SQLiteVector` trait (product `SQLiteSwiftVector`). **Apache-2.0**, text in `vendor/sqlite-vector/LICENSE.md`; upstream has no NOTICE file. Hashes are in [PROVENANCE.md](Sources/CSQLiteSwiftVector/PROVENANCE.md); `Scripts/verify-vector-vendor.sh` checks them. |
 | FP16 headers (`fp16/*.h`) | `Sources/CSQLiteSwiftVector/vendor/sqlite-vector/fp16/` | Part of SQLite-Vector, which copied them from FP16 by Marat Dukhan (https://github.com/Maratyszcza/FP16) without a license text. **MIT**, text in `Sources/CSQLiteSwiftVector/vendor/FP16-LICENSE` and reproduced below. Compiled only with the `SQLiteVector` trait. |
 

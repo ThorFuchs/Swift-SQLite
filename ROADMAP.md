@@ -407,8 +407,7 @@ and Linux.
 ## Open questions
 
 1. **Resolved:** 0.1.0 shipped with the typed `commitOutcomeUnknown`.
-2. **Engine version** for the isolated engine: SQLite 3.54.1 (current release), or
-   Content's 3.55.0 pre-release candidate `43a48f77…` once released?
+2. **Resolved:** the isolated engine uses the vendored release, now SQLite 3.55.0.
 3. **Resolved (1.1.0):** package traits work in this repository's CI on Linux and
    macOS and keep a consumer's graph empty; see question 5.
 4. **Packaging for Content:** vendored closure (no graph change) or a product

@@ -54,6 +54,13 @@
 
 ### Changed
 
+- The vendored SQLite (Linux, and every platform under `IsolatedEngine`) is now 3.55.0
+  (was 3.54.1) (#57). Compile options and the Swift API are unchanged. SQLite's own
+  changes can show up in SQL: JSON5 input accepts keywords such as `Infinity` as
+  unquoted labels, FTS5 refuses `secure-delete` on a contentless-delete table, and
+  `ALTER TABLE ... RENAME COLUMN` refuses a rename it can't carry into a `USING` or
+  `NATURAL JOIN`. See the [release notes](https://sqlite.org/changes.html). Apple's
+  system SQLite is unaffected.
 - The `SwiftJSON` trait accepts Swift-JSON 2.x next to 1.x (`1.10.0..<3.0.0`, was
   `1.10.0..<2.0.0`) (#89). A package that pins Swift-JSON 2.0.0 could not resolve with
   the trait on. No API change, and the graph without the trait stays empty. A package

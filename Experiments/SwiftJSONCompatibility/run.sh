@@ -65,7 +65,7 @@ PY
     return 0
   fi
   if "$SWIFT" test --package-path "$DIR" --scratch-path "$DIR/.build" >> "$LOG" 2>&1; then
-    set_result "$PINS" "passed"; else set_result "$PINS" "FAILED: build or test"; FAILED=1; grep -E "error:|recorded an issue" "$LOG" | head -20; fi
+    set_result "$PINS" "passed"; else set_result "$PINS" "FAILED: build or test"; FAILED=1; grep -E "error:|recorded an issue" "$LOG" | head -20; tail -40 "$LOG"; fi
 }
 ARGUMENTS="$*"
 
