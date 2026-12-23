@@ -18,7 +18,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/ThorFuchs/Swift-SQLite.git",
-            revision: "4665766575d4dbae3f78be390f66364b5041e24d",
+            revision: "80110a71d960bb355696db3f25d4e93bc9e56fbd",
             traits: [.trait(name: "SQLiteVector", condition: .when(traits: ["Vector"]))]
         ),
     ],

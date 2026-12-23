@@ -190,3 +190,47 @@ func managedInvalidation(_ checks: Checks, path: String) async throws {
     try checks.expect(try await open.next()?.isEmpty == true, "completing t1 removes it; unrelated writes emitted nothing")
     await store.close()
 }
+
+/// Open and done task counts: an aggregate no record query can express.
+struct TaskTotals: Sendable, Equatable {
+    var open: Int64
+    var done: Int64
+}
+
+func observedProjections(_ checks: Checks, path: String) async throws {
+    let database = try await SQLiteDatabase.open(SQLiteConfiguration(path: path), migrations: consumerMigrations)
+    let store = SQLiteModelStore(database: database)
+    let totals = store.projection(reading: ["tasks"]) { (tx) throws(SQLiteError) in
+        let row = try tx.queryOne("SELECT count(*) FILTER (WHERE done = 0), count(*) FILTER (WHERE done = 1) FROM tasks")
+        return TaskTotals(open: try row?.integer(0) ?? 0, done: try row?.integer(1) ?? 0)
+    }
+    var iterator = totals.makeAsyncIterator()
+    guard let first = try await iterator.next() else { throw CheckFailure(description: "no first snapshot") }
+    try checks.expect(first.value == TaskTotals(open: 0, done: 0), "the first element is the current result")
+    try await store.writeRecords([.insert(TaskRecord(id: "t1", title: "write fixture", done: false)),
+                                  .insert(TaskRecord(id: "t2", title: "review fixture", done: false))])
+    guard let second = try await iterator.next() else { throw CheckFailure(description: "no second snapshot") }
+    try checks.expect(second.value == TaskTotals(open: 2, done: 0), "a batch on a declared table leads to a new read")
+    try checks.expect(second.sequence > first.sequence, "the snapshot names the revision it saw")
+    // Neither of these emits: a write to an undeclared table, and a write that leaves the
+    // aggregate unchanged. The next element is the completion of t1.
+    try await database.write { (tx) throws(SQLiteError) in try tx.execute("INSERT INTO revisions VALUES (1, 'unrelated')") }
+    guard let t2 = try await database.read({ (tx) throws(SQLiteError) in try tx.fetch(TaskRecord.self, id: "t2") }) else {
+        throw CheckFailure(description: "t2 missing")
+    }
+    try await store.writeRecords([.update(TaskRecord(id: "t2", title: "review the fixture", done: false), expecting: t2.version)])
+    guard let t1 = try await database.read({ (tx) throws(SQLiteError) in try tx.fetch(TaskRecord.self, id: "t1") }) else {
+        throw CheckFailure(description: "t1 missing")
+    }
+    try await store.writeRecords([.update(TaskRecord(id: "t1", title: "write fixture", done: true), expecting: t1.version)])
+    guard let third = try await iterator.next() else { throw CheckFailure(description: "no third snapshot") }
+    try checks.expect(third.value == TaskTotals(open: 1, done: 1),
+                      "unchanged results and undeclared tables emitted nothing")
+    // A write the store can't see shows up only after requestResync().
+    try await database.write { (tx) throws(SQLiteError) in try tx.execute("UPDATE tasks SET done = 1 WHERE id = 't2'") }
+    store.requestResync()
+    guard let fourth = try await iterator.next() else { throw CheckFailure(description: "no snapshot after resync") }
+    try checks.expect(fourth.value == TaskTotals(open: 0, done: 2), "requestResync() rereads after an outside write")
+    try checks.expect(fourth.sequence >= third.sequence, "the sequence never decreases")
+    await store.close()
+}

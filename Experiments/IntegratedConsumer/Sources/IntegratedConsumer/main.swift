@@ -95,8 +95,7 @@ hold("kvsqlite-consumer", issue: "#69",
 await run("read-queries", issue: "#67") { c, s in try await readQueries(c, path: s.path("store.sqlite")) }
 await run("typed-projections", issue: "#67") { c, s in try await typedProjections(c, path: s.path("store.sqlite")) }
 await run("managed-invalidation", issue: "#68") { c, s in try await managedInvalidation(c, path: s.path("store.sqlite")) }
-hold("observed-projections", issue: "#68",
-     "SQLiteModelStore.projection(reading:) is proposed in an open pull request, not on the pinned revision.")
+await run("observed-projections", issue: "#68") { c, s in try await observedProjections(c, path: s.path("store.sqlite")) }
 await run("lexical-search", issue: "#66") { c, s in try await lexicalSearch(c, path: s.path("store.sqlite")) }
 if SQLiteVectorSearch.isAvailable {
     await run("vector-hybrid-search", issue: "#66") { c, s in try await vectorAndHybridSearch(c, path: s.path("store.sqlite")) }
