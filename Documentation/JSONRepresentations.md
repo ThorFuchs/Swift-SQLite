@@ -53,7 +53,7 @@ NULL. `[*]`, `..` and `[-1]` do fail.
 
 | Change | SQLite | JSON Patch (RFC 6902) | Merge patch (RFC 7396) |
 | --- | --- | --- | --- |
-| Put 9 before the first element | `json_array_insert` where the engine has it (3.54.1 does); `json_insert` does nothing and `json_set` overwrites | `add` at `/t/0` | only by replacing the array |
+| Put 9 before the first element | `json_array_insert` where the engine has it (the vendored one does); `json_insert` does nothing and `json_set` overwrites | `add` at `/t/0` | only by replacing the array |
 | Replace or remove what isn't there | returns the input | fails | adds it, or does nothing |
 | Set a member to `null` | `json_set(x, '$.r', json('null'))` | `add` with `null` | not possible; `null` removes |
 | Missing parent object | `json_set` creates it | fails | creates it |

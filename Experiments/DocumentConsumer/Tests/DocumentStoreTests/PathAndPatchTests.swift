@@ -85,7 +85,7 @@ import Testing
         #expect(try patched(#"[{"op":"add","path":"/t/0","value":9}]"#, target) == .text(#"{"t":[9,1,2]}"#))
         #expect(try await sql("json_insert(?, '$.t[0]', 9)", .text(target)) == .text(target))
         #expect(try await sql("json_set(?, '$.t[0]', 9)", .text(target)) == .text(#"{"t":[9,2]}"#))
-        // The vendored SQLite 3.54.1 has a function that shifts the elements like `add`.
+        // The vendored SQLite has a function that shifts the elements like `add`.
         // Apple's older system SQLite may not, so ask the engine.
         if try await sql("count(*) FROM pragma_function_list WHERE name = 'json_array_insert'") != .integer(0) {
             #expect(try await sql("json_array_insert(?, '$.t[0]', 9)", .text(target)) == .text(#"{"t":[9,1,2]}"#))
