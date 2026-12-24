@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- `SQLiteVector` trait: opening a connection while another one searched was a data race
+  in SQLite-Vector's setup. Both wrote or read the same pointer value, so results were
+  not affected.
+
 ## 1.8.0 — 2026-12-24
 
 The `SwiftJSON` trait accepts Swift-JSON 2.x, so an app can use it together with the
