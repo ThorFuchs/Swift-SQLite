@@ -90,8 +90,6 @@ var results: [ScenarioResult] = []
 let env = try await environment()
 
 await run("coherent-revision", issue: "#65 #69") { c, s in try await coherentRevision(c, path: s.path("store.sqlite")) }
-hold("kvsqlite-consumer", issue: "#69",
-     "Swift-KV's SQLite adapter isn't published yet; this consumer uses its own SQL-only key-value fixture.")
 await run("read-queries", issue: "#67") { c, s in try await readQueries(c, path: s.path("store.sqlite")) }
 await run("typed-projections", issue: "#67") { c, s in try await typedProjections(c, path: s.path("store.sqlite")) }
 await run("managed-invalidation", issue: "#68") { c, s in try await managedInvalidation(c, path: s.path("store.sqlite")) }

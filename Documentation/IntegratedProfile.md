@@ -8,7 +8,7 @@ a fresh temporary directory. Nothing in it is part of the library.
 
 ```text
 cd Experiments/IntegratedConsumer
-./run.sh            # pinned revision: default graph, Vector graph, Swift-SQL adapter graph
+./run.sh            # pinned revision: default graph, Vector graph, both adapter graphs
 ./run.sh --local    # the same against this checkout
 ```
 
@@ -21,7 +21,7 @@ for vector search, which is the point of the trait.
 | Scenario | Issue | Default graph | `Vector` trait | What it proves |
 | --- | --- | --- | --- | --- |
 | Coherent revision | #65, #69 | pass (16 checks, 45 ms) | pass | Records, JSONB documents and a scoped exact-key mapping commit as one revision. A failing write rolls back every participating row, before and after close and reopen. |
-| KVSQLite consumer | #69 | hold | hold | The consumer's own SQL-only key-value table stands in until Swift-KV publishes its SQLite adapter. |
+| KVSQLite consumer | #69 | pass (9 checks), separate graph | – | `KVAdapterGraph` pins Swift-KV-SQLite at `707e7a7` and the same Swift-SQLite revision. Two maps, a document and the revision row commit as one transaction. A failing insert rolls all of them back, before and after reopen. Both spellings of `é`, a JSON null and exact numbers survive, and a `backup(to:)` copy holds the recovery point. The graph adds Swift-KV-SQLite, Swift-KV and Swift-JSON only. |
 | Read queries | #67 | pass (6, 11 ms) | pass | Ordered join, rolling 7-day window and rank, and an indexed JSONB filter, each equal to a Swift computation. The plan uses the generated-column index. |
 | Typed projections | #67 | pass (3, 13 ms) | pass | Grouped rows map to Swift values exactly. Absent member, JSON null and SQL NULL stay distinct. Integers above 2^53 stay exact. A duplicate label is visible. |
 | Swift-SQL adapter | #67 | pass, separate graph | – | `SQLAdapterGraph` pins Swift-SQL main at `d09b2e0`, where the adapter became a trait product (trait `SQLiteAdapter`) and the same Swift-SQLite revision. The builder's ordered join and time-series report, run through `SQLSQLiteAdapter` in a caller-owned read, return exactly the hand-written SQL's raw rows. The graph holds Swift-SQL and Swift-SQLite only. |
@@ -104,7 +104,8 @@ cross-process observation (live queries see only this process's writes), or a re
 
 - Only Linux x86_64 was measured. Apple platforms use the system SQLite in the default
   graph and need their own run of `run.sh`.
-- The held scenarios start as soon as their prerequisites land: Swift-KV's adapter
-  and an owner decision on the session extension.
-- The adapter graph always uses its pins: pointing Swift-SQLite at a local path while
-  Swift-SQL names it by URL makes SwiftPM warn about an identity conflict.
+- The held changeset scenario waits for an owner decision on the session extension.
+- The adapter graphs always use their pins: pointing Swift-SQLite at a local path while
+  an adapter names it by URL makes SwiftPM warn about an identity conflict.
+- Swift-KV-SQLite requires Swift-SQLite 1.7.0 exactly. A consumer that needs another
+  version has to pin a revision, as `KVAdapterGraph` does.

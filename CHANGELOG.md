@@ -80,6 +80,9 @@
 
 ### Tests
 
+- Integrated profile (#69, #72): `Experiments/IntegratedConsumer/KVAdapterGraph` runs
+  Swift-KV's SQLite adapter against the fixture and replaces the held scenario.
+  No library change.
 - Integrated profile (#72): the observed-projections scenario now runs instead of
   being held. It follows an aggregate through `SQLiteModelStore.projection(reading:)`
   and `requestResync()`. Both consumer graphs are pinned to main `80110a7`.

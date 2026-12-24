@@ -76,7 +76,7 @@ func coherentRevision(_ checks: Checks, path: String) async throws {
     try checks.expect(badPayload?.code == .constraint, "a key-value payload that isn't JSON is refused")
     try checks.expect(try await database.integrityCheck().isIntact, "integrity after the scenario")
     await database.close()
-    checks.note("SQL-only key-value fixture owned by this consumer; a qualified KVSQLite consumer waits for Swift-KV's adapter.")
+    checks.note("SQL-only key-value fixture owned by this consumer; Swift-KV's adapter runs in KVAdapterGraph.")
 }
 
 /// Ordered join, a windowed personal time-series report and an indexed document

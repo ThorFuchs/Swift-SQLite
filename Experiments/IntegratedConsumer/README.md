@@ -18,7 +18,12 @@ swift run --traits Vector --scratch-path .build/vector IntegratedConsumer
 builds the fixture's join and time-series report, and the results must equal the
 hand-written SQL. It shares the fixture through symlinks and always uses its pins.
 
-`run.sh` checks that each graph contains Swift-SQLite and nothing else, records build
+`KVAdapterGraph/` is a third consumer, built the same way: Swift-KV's SQLite adapter
+(Swift-KV-SQLite) stores two maps next to the fixture's documents, in the same
+transactions.
+
+`run.sh` checks that the first two graphs contain Swift-SQLite and nothing else and the
+adapter graphs only their pinned packages, records build
 time and size, and writes `reports/default.json` and `reports/Vector.json` (no paths).
 The binary exits nonzero if any scenario fails. Results and the capability matrix are
 in [Documentation/IntegratedProfile.md](../../Documentation/IntegratedProfile.md).
