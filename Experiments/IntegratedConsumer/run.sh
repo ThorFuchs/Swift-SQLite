@@ -46,17 +46,22 @@ PY
   CONSUMER_SWIFT_SQLITE="$SOURCE" CONSUMER_TOOLCHAIN="$(swift --version 2>/dev/null | head -1)" "$BIN" --report "$HERE/reports/$GRAPH.json"
 done
 
-# The Swift-SQL adapter in its own graph (SQLAdapterGraph), always from its pins: a
-# local path for Swift-SQLite would clash with Swift-SQL's URL identity for it.
-ADAPTER="$WORK/.build-sql-adapter"
-swift package --package-path "$HERE/SQLAdapterGraph" --scratch-path "$ADAPTER" show-dependencies --format json > "$WORK/deps.json"
-python3 - "$WORK/deps.json" <<'PY'
+# The Swift-SQL and Swift-KV adapters in their own graphs, always from their pins: a
+# local path for Swift-SQLite would clash with the adapters' URL identity for it.
+run_adapter() {  # directory, executable, expected direct and transitive packages
+  ADAPTER="$WORK/.build-$1"
+  swift package --package-path "$HERE/$1" --scratch-path "$ADAPTER" show-dependencies --format json > "$WORK/deps.json"
+  python3 - "$WORK/deps.json" "$1" "$3" <<'PY'
 import json, sys
-deps = json.load(open(sys.argv[1]))["dependencies"]
-names = sorted(d["identity"] for d in deps)
-assert names == ["swift-sql", "swift-sqlite"], names
-print("   graph sql-adapter: swift-sql and swift-sqlite only")
+def names(node):
+    return {n for d in node["dependencies"] for n in {d["identity"]} | names(d)}
+found, expected = names(json.load(open(sys.argv[1]))), set(sys.argv[3].split())
+assert found == expected, (found, expected)
+print(f"   graph {sys.argv[2]}: {', '.join(sorted(found))} only")
 PY
-swift build --package-path "$HERE/SQLAdapterGraph" --scratch-path "$ADAPTER" -c release > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; exit 1; }
-echo "== Swift-SQL adapter graph (pinned)"
-"$ADAPTER/release/SQLAdapterConsumer"
+  swift build --package-path "$HERE/$1" --scratch-path "$ADAPTER" -c release > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; exit 1; }
+  echo "== $1 (pinned)"
+  "$ADAPTER/release/$2"
+}
+run_adapter SQLAdapterGraph SQLAdapterConsumer "swift-sql swift-sqlite"
+run_adapter KVAdapterGraph KVAdapterConsumer "swift-json swift-kv swift-kv-sqlite swift-sqlite"
