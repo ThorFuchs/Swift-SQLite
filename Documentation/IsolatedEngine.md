@@ -9,7 +9,7 @@ interposing the other, and Apple platforms get the same engine and compile optio
 as Linux.
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.7.0", traits: ["IsolatedEngine"])
+.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.8.0", traits: ["IsolatedEngine"])
 ```
 
 ```text
