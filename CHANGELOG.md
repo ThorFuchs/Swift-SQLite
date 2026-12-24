@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- `SQLiteSwiftChangesets`, switched on by the new `SQLiteChangesets` trait: capture the
+  row changes of a write with `SQLiteTransaction.capturingChanges(to:maxBytes:_:)` and
+  apply them to another store with `apply(_:onConflict:)`. It uses SQLite's session
+  extension, compiled into the prefixed engine only with the trait, which is off by
+  default and enables `IsolatedEngine`. Tables that SQLite would leave out silently,
+  schema differences and foreign-key violations are errors. Conflicts abort unless a
+  closure decides otherwise. See Documentation/RecoveryAndChangesets.md.
+- `SQLiteError.Code.changesetConflict`.
+
 ## 1.8.0 — 2026-12-24
 
 The `SwiftJSON` trait accepts Swift-JSON 2.x, so an app can use it together with the

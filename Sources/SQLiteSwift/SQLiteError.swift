@@ -211,6 +211,9 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
         /// The row behind an incremental BLOB handle was updated or deleted while the
         /// handle was open (`SQLITE_ABORT`). Open a new handle to read the new value.
         public static let blobExpired = Code("blobExpired")
+        /// A changeset met a row it didn't expect, or would have broken a foreign key,
+        /// and nothing of it was applied. ``SQLiteError/reason`` names the first cause.
+        public static let changesetConflict = Code("changesetConflict")
 
         // Usage.
 
@@ -308,7 +311,8 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
     public var underlying: SQLiteError? { wrapped.first }
 
     /// The explanation for ``Code/invalidConfiguration``, ``Code/invalidArgument``,
-    /// ``Code/misuse``, ``Code/invalidStoredValue`` and ``Code/notAuthorized``.
+    /// ``Code/misuse``, ``Code/invalidStoredValue``, ``Code/notAuthorized``,
+    /// ``Code/blobExpired`` and ``Code/changesetConflict``.
     public var reason: String? {
         switch payload {
         case .reason(let r), .column(_, let r): return r
@@ -584,6 +588,12 @@ public struct SQLiteError: Error, Sendable, Hashable, CustomStringConvertible {
     /// - Parameter reason: What was attempted.
     public static func blobExpired(_ reason: String) -> SQLiteError {
         SQLiteError(.blobExpired, .reason(reason))
+    }
+    /// A changeset that wasn't applied because of a conflict.
+    ///
+    /// - Parameter reason: The first cause.
+    public static func changesetConflict(_ reason: String) -> SQLiteError {
+        SQLiteError(.changesetConflict, .reason(reason))
     }
     /// A statement refused by a connection's ``SQLiteConfinement``.
     public static func notAuthorized(_ reason: String) -> SQLiteError {

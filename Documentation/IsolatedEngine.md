@@ -23,8 +23,10 @@ same with and without it.
 
 - `Sources/CSQLiteSwiftIsolated/engine.c` compiles the unmodified
   `Sources/CSQLiteSwift/sqlite3.c` after `isolated_prefix.h`, which defines each of
-  the engine's 271 external symbols to its prefixed name. The compile options are
-  those of the Linux build (`amalgamationDefines` in `Package.swift`).
+  the engine's external symbols to its prefixed name. The compile options are
+  those of the Linux build (`amalgamationDefines` in `Package.swift`). The headers list
+  336 names: 271 that this trait's engine defines, and 65 of the session extension, which
+  only the `SQLiteChangesets` trait compiles in.
 - `include/isolated_extname.h` holds one `#pragma redefine_extname` per symbol. The
   module header includes it before the unchanged `sqlite3.h`, so Swift keeps calling
   `sqlite3_open_v2` and the linker sees `sqliteswift_sqlite3_open_v2`. Swift takes
