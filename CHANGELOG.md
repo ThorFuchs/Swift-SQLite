@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.8.0 — 2026-12-24
+
+The `SwiftJSON` trait accepts Swift-JSON 2.x, so an app can use it together with the
+newest releases of the other platform packages. New are incremental BLOB I/O, live
+projections, the isolated engine and exact vector search. The Swift API has no
+breaking change from 1.7.0.
+
 ### Added
 
 - The vendored engine (Linux, and every platform under `IsolatedEngine`) is now
@@ -172,6 +179,11 @@
 - CI: that job now builds with swift.org's Swift 6.4.2 and the newest Xcode SDKs on
   the image. The image's default Xcode 26.6 (Swift 6.3.3) crashes the compiler
   while building the test target; the library itself builds.
+
+## 1.7.0 — 2026-12-19
+
+### Toolchain
+
 - Swift 6.2 is the new floor (`swift-tools-version: 6.2`, was 6.4). No source
   change: the full suite (254 tests) passes on Swift 6.2.0, 6.2.3 and 6.4, debug and
   release. CI gains a Linux job on 6.2.0 and 6.2.3. Trait floors: `Metrics` and

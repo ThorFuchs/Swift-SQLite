@@ -9,7 +9,7 @@ package dependency and enables `IsolatedEngine`, so Apple platforms link the
 vendored SQLite instead of the system library:
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.7.0", traits: ["SQLiteVector"]),
+.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.8.0", traits: ["SQLiteVector"]),
 // target: .product(name: "SQLiteSwiftVector", package: "Swift-SQLite")
 ```
 
