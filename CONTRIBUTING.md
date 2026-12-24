@@ -56,6 +56,8 @@ Coding agents working on this repository: read [AGENTS.md](AGENTS.md).
   requires it.
 - A change to public API keeps the developer kit's recipes passing; update the
   kit's references when behavior changes.
+- A pull request that changes `VERSION` is a release: merging it tags the commit and publishes
+  the version's CHANGELOG section (`.github/workflows/release.yml`).
 - By contributing, you agree that your contribution is licensed under the
   [Apache License 2.0](LICENSE), the license of this project.
 
