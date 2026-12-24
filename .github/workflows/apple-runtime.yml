@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+# What native.yml doesn't cover on Apple platforms (#63, #64, #72): it builds for iOS but
+# runs nothing there, and the integrated consumer only ran on Linux. These jobs take a
+# while, so they run weekly, on demand, and when a pull request touches their own files
+# or the manifest and C targets that decide which engine is linked.
+name: Apple runtime
+on:
+  pull_request:
+    paths:
+      - "Package.swift"
+      - "Sources/CSQLite*/**"
+      - "Scripts/test_ios_simulator.py"
+      - "Experiments/IntegratedConsumer/**"
+      - ".github/workflows/apple-runtime.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 2"
+permissions:
+  contents: read
+concurrency:
+  group: apple-runtime-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+jobs:
+  ios:
+    name: iOS simulator / ${{ matrix.name }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: system SQLite, trait: "" }
+          - { name: IsolatedEngine, trait: IsolatedEngine }
+          - { name: SQLiteVector, trait: SQLiteVector }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test on the simulator, build for devices
+        env:
+          TRAIT: ${{ matrix.trait }}
+        run: python3 -B Scripts/test_ios_simulator.py --output .build/ios-runtime ${TRAIT:+--trait "$TRAIT"}
+      - name: Keep the reports and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-${{ matrix.trait || 'system' }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
+          path: .build/ios-runtime/
+
+  consumer:
+    name: Integrated consumer / macOS
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every graph from its pins
+        run: |
+          xcodebuild -version
+          Experiments/IntegratedConsumer/run.sh
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integrated-consumer-macos
+          if-no-files-found: warn
+          retention-days: 30
+          path: Experiments/IntegratedConsumer/reports/
