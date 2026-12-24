@@ -240,6 +240,44 @@ struct DocumentWorkloadTests {
         #expect(values[6] == .integer(1) || values[6] == .integer(2)) // which duplicate wins is not a contract
     }
 
+    // MARK: Search and projections
+
+    @Test("Full-text search and a ranked projection read the same corpus; a rebuild follows the bodies")
+    func searchAndProjection() async throws {
+        try await withCorpus { database, _ in
+            let rebuild = """
+                INSERT INTO document_search (id, title, tags)
+                SELECT d.id, d.body ->> '$.title',
+                       (SELECT group_concat(tag, ' ') FROM document_tags g WHERE g.document_id = d.id)
+                FROM documents d
+                """
+            let search = "SELECT id FROM document_search WHERE document_search MATCH ? ORDER BY id"
+            let (before, after) = try await database.write { (tx) throws(SQLiteError) in
+                try tx.execute("CREATE VIRTUAL TABLE document_search USING fts5(id UNINDEXED, title, tags)")
+                try tx.execute(rebuild)
+                let before = try tx.query(search, ["sqlite"])
+                _ = try DocumentCorpus.replace(
+                    tx, id: "doc-b", expectedVersion: 1, json: #"{"title":"Joins","status":"done","tags":["sql"],"words":80}"#)
+                try tx.execute("DELETE FROM document_search")
+                try tx.execute(rebuild)
+                return (before, try tx.query(search, ["sqlite"]))
+            }
+            #expect(try ids(before) == ["doc-a", "doc-b"])
+            #expect(try ids(after) == ["doc-a"])
+
+            let longest = try await database.read { (tx) throws(SQLiteError) in
+                try tx.query("""
+                    SELECT a.handle, d.id, row_number() OVER (PARTITION BY a.id ORDER BY d.body ->> '$.words' DESC) AS place
+                    FROM documents d JOIN authors a ON a.id = d.author_id ORDER BY a.handle, place
+                    """)
+            }
+            #expect(longest.map(\.values) == [
+                [.text("ada"), .text("doc-a"), .integer(1)], [.text("ada"), .text("doc-b"), .integer(2)],
+                [.text("bob"), .text("doc-c"), .integer(1)],
+            ])
+        }
+    }
+
     // MARK: Transactions, migration, reopen
 
     @Test("A failed multi-record write leaves no partial change, also after reopen")

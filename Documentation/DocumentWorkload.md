@@ -29,8 +29,8 @@ the SQL; there is no document engine, schema inference or ORM.
 | --- | --- | --- | --- |
 | Strict UTF-8 JSON text | input, `json(body)` output | whole document as stored text | `json_valid(x, 1)` is the admission gate; raw control characters are refused, escaped ones accepted |
 | SQLite JSONB | `documents.body` | `json(jsonb(x)) == x` for the corpus, number text and duplicate members included | internal and opaque; never handed to a text codec without `json()` |
-| Exact JSON text (SwiftJSON `.jsonText`) | optional trait | | next step; the codec refuses a JSONB BLOB |
-| RFC 8785 canonical bytes (`.canonicalJSON`) | optional trait | | next step; a separate contract for hashes and signatures |
+| Exact JSON text (SwiftJSON `.jsonText`) | optional trait | every number as written | the codec refuses a JSONB BLOB; see [JSONRepresentations.md](JSONRepresentations.md) |
+| RFC 8785 canonical bytes (`.canonicalJSON`) | optional trait | the value, in canonical form | a separate contract for hashes and signatures; see the same page |
 
 ## Observed behavior (SQLite 3.54.1, vendored on Linux)
 
@@ -51,3 +51,16 @@ the SQL; there is no document engine, schema inference or ORM.
 - A write that fails after several inserts and an update leaves no change, also
   after closing and reopening the file. A migration adds a derived, indexed field
   to existing rows without rewriting them.
+
+## Schema validation and patches
+
+`Experiments/DocumentConsumer` is an outside package that puts its own policy on top: it
+stores exact JSON text, checks every new body against a JSON Schema, applies JSON Patch and
+merge patch inside the write transaction, and refuses a batch as a whole. The schema, the
+patch rules and the dependency on Swift-JSON's extra products stay in that package.
+
+```text
+cd Experiments/DocumentConsumer
+swift run DocumentExample
+swift test
+```

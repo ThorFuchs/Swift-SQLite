@@ -1,0 +1,53 @@
+name: Document consumer experiment
+
+# D1 (#65) experiment, not a release gate: runs Experiments/DocumentConsumer as an outside
+# package against its pinned revisions, on the vendored engine and on Apple's system SQLite.
+on:
+  pull_request:
+    paths:
+      - "Experiments/DocumentConsumer/**"
+      - ".github/workflows/document-consumer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Document consumer / Linux x86_64
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: swift@sha256:31d14d727f4451f25e29bac9c42563a098c39ac66415e8bad970f48038e38aca
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Example and tests
+        working-directory: Experiments/DocumentConsumer
+        run: |
+          swift run DocumentExample
+          swift test
+
+  macos:
+    name: Document consumer / macOS
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Swift 6.4 with swiftly
+        run: |
+          curl -fsSL -o swiftly.pkg https://download.swift.org/swiftly/darwin/swiftly.pkg
+          installer -pkg swiftly.pkg -target CurrentUserHomeDirectory
+          ~/.swiftly/bin/swiftly init --quiet-shell-followup --assume-yes --skip-install
+          . ~/.swiftly/env.sh
+          swiftly install --use --assume-yes 6.4.2
+          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
+          rm swiftly.pkg
+      - name: Example and tests
+        working-directory: Experiments/DocumentConsumer
+        run: |
+          swift run DocumentExample
+          swift test

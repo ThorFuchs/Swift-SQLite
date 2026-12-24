@@ -33,9 +33,34 @@ Observed boundaries (SQLite 3.54.1 vendored, Swift-JSON 1.10.0, 1.14.1 and 2.0.0
   different members in SQLite and different values in Swift-JSON, and neither side
   normalizes on write.
 
-Not covered here: JSON Pointer, RFC 9535 JSONPath, JSON Patch and merge patch
-belong to Swift-JSON and are distinct from SQLite path syntax. Schema validation
-belongs in an optional consumer.
+## Paths and patches
+
+SQLite paths belong to the engine; the other notations are standards that Swift-JSON
+implements. They look alike but aren't interchangeable, and SQLiteSwift translates none
+of them. `Experiments/DocumentConsumer` runs them side by side on the same text.
+
+| | SQLite path | JSON Pointer (RFC 6901) | JSONPath (RFC 9535) |
+| --- | --- | --- | --- |
+| Member `a/b` | `$."a/b"` | `/a~1b` | `$['a/b']` |
+| Last element | `$.items[#-1]` | none; the index must be known | `$.items[-1]` |
+| Selects | at most one place | exactly one place | a list, also with `[*]`, `..` and filters |
+| `0` | `[0]` is an index, `."0"` a name | `/0` is either, depending on the value | `[0]` is an index, `['0']` a name |
+| Nothing there | SQL NULL | an error | an empty list |
+
+A wrong notation isn't always an error. `body -> '/items/0'` looks for a member with that
+name, and `body -> '$[''a.b'']'` looks for an array index in an object; both return SQL
+NULL. `[*]`, `..` and `[-1]` do fail.
+
+| Change | SQLite | JSON Patch (RFC 6902) | Merge patch (RFC 7396) |
+| --- | --- | --- | --- |
+| Put 9 before the first element | `json_array_insert` where the engine has it (the vendored one does); `json_insert` does nothing and `json_set` overwrites | `add` at `/t/0` | only by replacing the array |
+| Replace or remove what isn't there | returns the input | fails | adds it, or does nothing |
+| Set a member to `null` | `json_set(x, '$.r', json('null'))` | `add` with `null` | not possible; `null` removes |
+| Missing parent object | `json_set` creates it | fails | creates it |
+
+`json_patch()` is a merge patch, not a JSON Patch. It agreed with Swift-JSON's
+`JSONMergePatch` in every tested case, number spellings included. With repeated names it
+changes one occurrence, while Swift-JSON refuses such text.
 
 ## Which column keeps what
 
