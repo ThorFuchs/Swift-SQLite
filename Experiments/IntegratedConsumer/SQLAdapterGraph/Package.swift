@@ -12,7 +12,7 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     dependencies: [
         .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git",
-                 revision: "80110a71d960bb355696db3f25d4e93bc9e56fbd"),
+                 revision: "dc8c57425c9bffebabfcef5b359f1783085380a6"),
         .package(url: "https://github.com/ThorFuchs/Swift-SQL.git",
                  revision: "d09b2e072ed847e30fa23afa13f1a18ad591d1f3", traits: ["SQLiteAdapter"]),
     ],

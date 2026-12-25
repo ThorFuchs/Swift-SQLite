@@ -8,15 +8,17 @@ a fresh temporary directory. Nothing in it is part of the library.
 
 ```text
 cd Experiments/IntegratedConsumer
-./run.sh            # pinned revision: default graph, Vector graph, both adapter graphs
+./run.sh            # pinned revision: default, Vector and Changesets graphs, both adapter graphs
 ./run.sh --local    # the same against this checkout
 ```
 
 ## Capability matrix
 
 Measured on Linux x86_64 with Swift 6.4.2, release builds, Swift-SQLite pinned at
-`80110a7` (main after #82 and #90), SQLite 3.54.1. Both graphs gave the same verdicts except
-for vector search, which is the point of the trait.
+`dc8c574` (main after #100), SQLite 3.55.0. The three graphs differ only in the feature
+their trait adds; the `Changesets` graph is the default one plus logical changesets.
+Times are single runs, some at the earlier pin `80110a7`,
+and vary by more than a factor of two.
 
 | Scenario | Issue | Default graph | `Vector` trait | What it proves |
 | --- | --- | --- | --- | --- |
@@ -31,12 +33,18 @@ for vector search, which is the point of the trait.
 | Vector and hybrid search | #66 | pass: fails explicitly (4, 5 ms) | pass (7, 17 ms) | With the trait: exact top-k equal to a Swift cosine reference, exact ties ordered by id, hybrid ranking equal to reciprocal rank fusion recomputed in Swift. Stale embeddings are counted and never ranked. Without it: `isAvailable` is false, declaring vector columns fails the open with `invalidConfiguration`, and a vector query is an error, never an empty result. |
 | Payload ranges | #70 | pass (4, 31 ms) | pass | A 3 MiB asset filled and read in 64 KiB parts through `withBlob`. Ranges past the end are refused, a changed row expires the handle, and a whole-value select stays within the default budget. |
 | Reconstruction | #71 | pass (5, 31 ms) | pass | After a deletion in the live store, the `backup(to:)` copy passes `integrity_check`, equals the recovery point row for row, and its rebuilt FTS5 index returns the same ranking. |
-| Logical changesets | #71 | hold | hold | The pinned revision has no session extension. Later revisions offer it behind the `SQLiteChangesets` trait (see RecoveryAndChangesets.md). |
+| Logical changesets | #71 | pass: fails explicitly (2, 9 ms) | same as default | With the `Changesets` trait (7 checks, 88 ms): one revision with inserts, updates and deletes across five tables travels as a 2.5 KiB encoded value to a second store. Every authoritative table then equals the source, and the replica's full-text index followed through its own triggers. Applying it twice is a `changesetConflict` and leaves nothing behind. Without the trait, capturing fails with `invalidConfiguration` and the write rolls back. See RecoveryAndChangesets.md. |
 | Read-only sources | #72 | pass (22, 11 ms) | pass | An immutable sealed file, an in-memory image and a live source, all confined to declared tables. See below. |
 
-Release builds took 23 to 25 s from a clean scratch directory; the executable is
-7.8 MiB without the trait and 8.1 MiB with it. `swift package show-dependencies`
-lists only Swift-SQLite, with no transitive package, in both graphs.
+Release builds took 29 to 34 s from a clean scratch directory; the executable, not
+stripped, is 8.2 MiB in the default graph, 8.6 MiB with `Vector` and 8.7 MiB with
+`Changesets`. `swift package show-dependencies` lists only Swift-SQLite, with no
+transitive package, in all three graphs.
+
+**macOS:** the "Apple runtime" workflow runs `run.sh` on macOS arm64 (Xcode 27.2, Swift
+6.4.2), where the default graph uses the system SQLite. Every scenario of the default,
+`Vector` and adapter graphs passed there on 25 December 2026, at the earlier pin
+`80110a7`. The workflow runs again whenever this package changes.
 
 ## Findings
 
@@ -51,7 +59,7 @@ lists only Swift-SQLite, with no transitive package, in both graphs.
 - **The negative consumer fails loudly.** Without the trait the same code compiles,
   reports vector search unavailable, refuses vector columns at open, and turns vector
   SQL into an error. Lexical search, JSONB and window functions are unaffected.
-- **Read-only sources refuse vector search** in both graphs, as documented, even when
+- **Read-only sources refuse vector search** in every graph, as documented, even when
   the build contains SQLite-Vector.
 
 ## Read-only sources and the content-pipeline fixture
@@ -89,8 +97,8 @@ For a consumer that wants this profile today:
    source revision they were built from.
 3. Make one write transaction one revision. Keep a revision row in the same
    transaction so readers and backups can name a recovery point.
-4. Add the `SQLiteVector` trait only where vector search is needed. Accept that it
-   switches the app to the isolated vendored engine, and handle `invalidConfiguration`
+4. Add the `SQLiteVector` or `SQLiteChangesets` trait only where the feature is needed.
+   Accept that it switches the app to the isolated vendored engine, and handle `invalidConfiguration`
    when it is absent.
 5. Publish read-only content as a sealed `.immutable` file or an `SQLiteImage`, opened
    with a confinement that names its tables.
@@ -102,9 +110,7 @@ cross-process observation (live queries see only this process's writes), or a re
 
 ## Gaps
 
-- Only Linux x86_64 was measured. Apple platforms use the system SQLite in the default
-  graph and need their own run of `run.sh`.
-- The held changeset scenario needs a pin that has the `SQLiteChangesets` trait.
+- The consumer has not run on iOS. The library's own test suite runs on the simulator.
 - The adapter graphs always use their pins: pointing Swift-SQLite at a local path while
   an adapter names it by URL makes SwiftPM warn about an identity conflict.
 - Swift-KV-SQLite requires Swift-SQLite 1.7.0 exactly. A consumer that needs another

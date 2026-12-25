@@ -3,6 +3,7 @@
 // capability matrix. `--report <file>` also writes it as JSON (no paths, no host names).
 import Foundation
 import SQLiteSwift
+import SQLiteSwiftChangesets
 import SQLiteSwiftVector
 
 struct Environment: Codable {
@@ -11,6 +12,7 @@ struct Environment: Codable {
     var toolchain: String
     var build: String
     var vectorTrait: Bool
+    var changesetsTrait: Bool
     var platform: String
     var architecture: String
     var sqliteVersion: String
@@ -58,7 +60,8 @@ func environment() async throws -> Environment {
     #endif
     let process = ProcessInfo.processInfo.environment
     return Environment(swiftSQLite: process["CONSUMER_SWIFT_SQLITE"] ?? "unknown",
-                       toolchain: process["CONSUMER_TOOLCHAIN"] ?? "unknown", build: build, vectorTrait: vectorTrait, platform: platform, architecture: architecture,
+                       toolchain: process["CONSUMER_TOOLCHAIN"] ?? "unknown", build: build, vectorTrait: vectorTrait,
+                       changesetsTrait: SQLiteChangesets.isAvailable, platform: platform, architecture: architecture,
                        sqliteVersion: try row?.text(0) ?? "?", sqliteSourceID: try row?.text(1) ?? "?",
                        vectorExtension: SQLiteVectorSearch.extensionVersion)
 }
@@ -83,10 +86,6 @@ var results: [ScenarioResult] = []
     results.append(ScenarioResult(id: id, issue: issue, verdict: verdict, milliseconds: ms, checks: checks.count, detail: detail))
 }
 
-@MainActor func hold(_ id: String, issue: String, _ reason: String) {
-    results.append(ScenarioResult(id: id, issue: issue, verdict: .hold, milliseconds: 0, checks: 0, detail: reason))
-}
-
 let env = try await environment()
 
 await run("coherent-revision", issue: "#65 #69") { c, s in try await coherentRevision(c, path: s.path("store.sqlite")) }
@@ -104,14 +103,19 @@ await run("payload-ranges", issue: "#70") { c, s in try await payloadRanges(c, p
 await run("reconstruction", issue: "#71") { c, s in
     try await reconstruction(c, path: s.path("store.sqlite"), backupPath: s.path("backup.sqlite"))
 }
-hold("logical-changesets", issue: "#71",
-     "The session extension isn't in the shipping engine; enabling it changes compile options (owner decision).")
+if SQLiteChangesets.isAvailable {
+    await run("logical-changesets", issue: "#71") { c, s in
+        try await logicalChangesets(c, sourcePath: s.path("source.sqlite"), replicaPath: s.path("replica.sqlite"))
+    }
+} else {
+    await run("changesets-unavailable", issue: "#71") { c, s in try await changesetsUnavailable(c, path: s.path("store.sqlite")) }
+}
 await run("read-only-sources", issue: "#72 / Content Collections #35") { c, s in try await readOnlySources(c, scratch: s) }
 
-print("== Swift-SQLite integrated consumer: \(env.platform) \(env.architecture), \(env.build), vector trait \(env.vectorTrait ? "on" : "off")")
+print("== Swift-SQLite integrated consumer: \(env.platform) \(env.architecture), \(env.build), vector trait \(env.vectorTrait ? "on" : "off"), changesets trait \(env.changesetsTrait ? "on" : "off")")
 print("   SQLite \(env.sqliteVersion) (\(env.sqliteSourceID.prefix(30))…), SQLite-Vector \(env.vectorExtension ?? "not built")")
 for r in results {
-    let time = r.verdict == .hold ? "" : String(format: "%8.1f ms", r.milliseconds)
+    let time = String(format: "%8.1f ms", r.milliseconds)
     print("\(r.verdict.rawValue.uppercased().padding(toLength: 5, withPad: " ", startingAt: 0)) \(r.id.padding(toLength: 22, withPad: " ", startingAt: 0)) \(r.issue.padding(toLength: 30, withPad: " ", startingAt: 0)) \(String(r.checks).padding(toLength: 3, withPad: " ", startingAt: 0)) checks \(time)")
     if !r.detail.isEmpty { print("      \(r.detail)") }
 }

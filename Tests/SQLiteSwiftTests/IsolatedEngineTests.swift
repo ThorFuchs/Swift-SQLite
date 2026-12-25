@@ -17,6 +17,55 @@ private let systemLibrary = "libsqlite3.so.0"
 #endif
 
 private typealias LibVersion = @convention(c) () -> UnsafePointer<CChar>?
+private typealias OpenDatabase = @convention(c) (
+    UnsafePointer<CChar>?, UnsafeMutablePointer<OpaquePointer?>?, Int32, UnsafePointer<CChar>?
+) -> Int32
+private typealias RowCallback = @convention(c) (
+    UnsafeMutableRawPointer?, Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?,
+    UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
+) -> Int32
+private typealias Execute = @convention(c) (
+    OpaquePointer?, UnsafePointer<CChar>?, RowCallback?, UnsafeMutableRawPointer?,
+    UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
+) -> Int32
+private typealias CloseDatabase = @convention(c) (OpaquePointer?) -> Int32
+private typealias HeapLimit = @convention(c) (Int64) -> Int64
+
+/// A connection of the system SQLite, reached only through `dlsym`.
+private final class SystemConnection {
+    private let handle: OpaquePointer
+    private let execute: Execute
+    private let closeDatabase: CloseDatabase
+
+    init(library: UnsafeMutableRawPointer, path: String) throws {
+        let open = unsafeBitCast(try #require(dlsym(library, "sqlite3_open_v2")), to: OpenDatabase.self)
+        execute = unsafeBitCast(try #require(dlsym(library, "sqlite3_exec")), to: Execute.self)
+        closeDatabase = unsafeBitCast(try #require(dlsym(library, "sqlite3_close")), to: CloseDatabase.self)
+        var opened: OpaquePointer?
+        // SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+        let code = open(path, &opened, 0x2 | 0x4, nil)
+        if code != 0 { _ = closeDatabase(opened) }
+        try #require(code == 0)
+        handle = try #require(opened)
+    }
+
+    /// Runs `sql` and returns the first column of the last row, if there is one.
+    @discardableResult
+    func run(_ sql: String) throws -> String? {
+        var value: String?
+        let code = withUnsafeMutablePointer(to: &value) { result in
+            execute(handle, sql, { context, _, columns, _ in
+                context?.assumingMemoryBound(to: String?.self).pointee =
+                    columns?.pointee.map { String(cString: $0) }
+                return 0
+            }, result, nil)
+        }
+        try #require(code == 0, "system SQLite returned \(code) for \(sql)")
+        return value
+    }
+
+    func close() { #expect(closeDatabase(handle) == 0) }
+}
 
 /// `SQLITE_VERSION` of the vendored amalgamation, read from its header.
 private func vendoredVersion() throws -> String {
@@ -77,6 +126,62 @@ struct IsolatedEngineTests {
         await database.close()
         #expect(settings.sqliteVersion == (try vendoredVersion()))
         #expect(libVersion(system, "sqlite3_libversion") == systemVersion)
+    }
+
+    @Test("Open transactions and global settings of the two engines are independent")
+    func independentState() async throws {
+        guard let system = dlopen(systemLibrary, RTLD_NOW | RTLD_LOCAL) else {
+            print("isolated engine: no \(systemLibrary) to load next to the vendored engine")
+            return
+        }
+        defer { dlclose(system) }
+        let directory = try SQLiteTemporaryDirectory()
+        // Never one file for both: each SQLite copy tracks its POSIX locks on its own.
+        let other = try SystemConnection(library: system, path: directory.file("system.sqlite"))
+        let database = try await SQLiteDatabase.open(.rollbackStore(path: directory.file("own.sqlite")), migrations: [])
+
+        // Our commit goes through while the system engine holds a write transaction.
+        try other.run("CREATE TABLE note(id INTEGER PRIMARY KEY); BEGIN IMMEDIATE; INSERT INTO note VALUES (1)")
+        try await database.write { tx throws(SQLiteError) in
+            try tx.execute("CREATE TABLE note(id INTEGER PRIMARY KEY) STRICT")
+            try tx.execute("INSERT INTO note VALUES (1), (2)")
+        }
+        #expect(try other.run("SELECT count(*) FROM note") == "1")
+        try other.run("ROLLBACK")
+        #expect(try other.run("SELECT count(*) FROM note") == "0")
+
+        // Our rollback leaves the transaction open in the system engine alone.
+        try other.run("BEGIN IMMEDIATE; INSERT INTO note VALUES (7)")
+        await #expect(throws: SQLiteError.self) {
+            try await database.write { tx throws(SQLiteError) in
+                try tx.execute("DELETE FROM note")
+                try tx.execute("INSERT INTO missing VALUES (1)")
+            }
+        }
+        try other.run("COMMIT")
+        #expect(try other.run("SELECT id FROM note") == "7")
+        let own = try await database.read { tx throws(SQLiteError) in
+            try tx.query("SELECT count(*), sqlite_version() FROM note")
+        }
+        #expect(try own.first?.integer(0) == 2)
+        #expect(try own.first?.text(1) == (try vendoredVersion()))
+        #expect(try other.run("SELECT sqlite_version()") == libVersion(system, "sqlite3_libversion"))
+
+        // The soft heap limit is one setting per engine copy; a negative value only reads it.
+        let systemLimit = unsafeBitCast(
+            try #require(dlsym(system, "sqlite3_soft_heap_limit64")), to: HeapLimit.self)
+        let ownLimit = unsafeBitCast(
+            try #require(dlsym(everywhere, "sqliteswift_sqlite3_soft_heap_limit64")), to: HeapLimit.self)
+        let ownBefore = ownLimit(-1)
+        let changed = Int64(1) << 40
+        let systemBefore = systemLimit(changed)
+        #expect(systemLimit(-1) == changed)
+        #expect(ownLimit(-1) == ownBefore)
+        #expect(ownBefore != changed)
+        _ = systemLimit(systemBefore)
+
+        other.close()
+        await database.close()
     }
 }
 #endif
