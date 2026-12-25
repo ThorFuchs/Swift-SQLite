@@ -8,18 +8,23 @@ import PackageDescription
 //
 // The consumer's own `Vector` trait turns on Swift-SQLite's `SQLiteVector` trait.
 // Without it (the default), the same code runs as the negative consumer: vector
-// search is unavailable and must fail explicitly.
+// search is unavailable and must fail explicitly. `Changesets` does the same for
+// `SQLiteChangesets`.
 let package = Package(
     name: "IntegratedConsumer",
     platforms: [.macOS(.v15), .iOS(.v18)],
     traits: [
         .trait(name: "Vector", description: "Build Swift-SQLite with its SQLiteVector trait."),
+        .trait(name: "Changesets", description: "Build Swift-SQLite with its SQLiteChangesets trait."),
     ],
     dependencies: [
         .package(
             url: "https://github.com/ThorFuchs/Swift-SQLite.git",
-            revision: "80110a71d960bb355696db3f25d4e93bc9e56fbd",
-            traits: [.trait(name: "SQLiteVector", condition: .when(traits: ["Vector"]))]
+            revision: "dc8c57425c9bffebabfcef5b359f1783085380a6",
+            traits: [
+                .trait(name: "SQLiteVector", condition: .when(traits: ["Vector"])),
+                .trait(name: "SQLiteChangesets", condition: .when(traits: ["Changesets"])),
+            ]
         ),
     ],
     targets: [
@@ -27,6 +32,7 @@ let package = Package(
             .product(name: "SQLiteSwift", package: "Swift-SQLite"),
             .product(name: "SQLiteSwiftModels", package: "Swift-SQLite"),
             .product(name: "SQLiteSwiftVector", package: "Swift-SQLite"),
+            .product(name: "SQLiteSwiftChangesets", package: "Swift-SQLite"),
         ]),
     ],
     swiftLanguageModes: [.v6]

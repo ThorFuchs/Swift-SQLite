@@ -6,8 +6,6 @@ import SQLiteSwift
 enum Verdict: String, Codable {
     /// Ran and every check held.
     case pass
-    /// Deliberately not run here: it waits for a decision or for work outside this consumer.
-    case hold
     /// Ran and a check failed.
     case fail
 }

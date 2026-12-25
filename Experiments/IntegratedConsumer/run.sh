@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# I1 (#72): builds the integrated consumer in its default graph and with its Vector
-# trait, checks that neither graph pulls in another package, runs every scenario in
+# I1 (#72): builds the integrated consumer in its default graph and with each
+# of its traits, checks that no graph pulls in another package, runs every scenario in
 # release, and writes one JSON report per graph to reports/.
 #
 #   ./run.sh           against the pinned Swift-SQLite revision (as an outside consumer)
@@ -24,7 +24,7 @@ fi
 mkdir -p "$HERE/reports"
 echo "== Swift-SQLite from $SOURCE; $(swift --version 2>/dev/null | head -1)"
 
-for GRAPH in default Vector; do
+for GRAPH in default Vector Changesets; do
   if [ "$GRAPH" = default ]; then TRAITS=""; else TRAITS="--traits $GRAPH"; fi
   SCRATCH="$WORK/.build-$GRAPH"
   # The graph: Swift-SQLite and nothing below it, with or without the trait.
