@@ -50,7 +50,9 @@ record the result instead of assuming it.
 | Linux x86_64 (Ubuntu 24.04) | Swift 6.4.2 | debug, release, TSan | vendored 3.54.1 | satisfied | `sqliteVector` |
 | Linux arm64 | Swift 6.4 (CI) | debug | vendored 3.54.1 | satisfied | `sqliteVector` |
 | macOS arm64 (macos-26, GitHub-hosted) | Swift 6.4 (CI) | debug | system 3.51.0 | not satisfied: `dqsDisabled` | `dqsDisabled`, `percentile`, `sqliteVector` |
-| iOS simulator, device | cross-compile only | | system | no runtime measurement | |
+| iOS 27.2 simulator arm64 (iPhone 18 Pro Max) | Xcode 27.2, Swift 6.4.2 (CI) | debug, release | system 3.54.0 | not satisfied: `dqsDisabled` | `dqsDisabled`, `sqliteVector` |
+| iOS 27.2 simulator arm64, `IsolatedEngine` | Xcode 27.2, Swift 6.4.2 (CI) | debug, release | vendored 3.55.0 | satisfied | `sqliteVector` |
+| iOS device | Xcode 27.2, Swift 6.4.2 (CI) | release | | built, not run | |
 
 Under ThreadSanitizer on Linux the probe and the full suite pass with the CI
 suppressions (`TSAN_OPTIONS=suppressions=.github/tsan-linux.supp`); without them TSan
@@ -66,6 +68,11 @@ the same host the `mathFunctions` and `rtree` probes pass, while `percentile` is
 The vendored engine is compiled with `SQLITE_ENABLE_MATH_FUNCTIONS`,
 `SQLITE_ENABLE_PERCENTILE` and `SQLITE_ENABLE_RTREE`. The `rtree`, `mathFunctions`
 and `percentile` probes record these capabilities; no profile requires them.
+
+On the iOS simulator the full test suite passes with the system SQLite, with
+`IsolatedEngine` and with `SQLiteVector`, in debug and release
+(`Scripts/test_ios_simulator.py`, workflow "Apple runtime"). Apple's SQLite 3.54.0 there
+has `percentile`, unlike 3.51.0 on the macOS host above.
 
 A build is not a runtime measurement. Linux results say nothing about Apple's system
 SQLite.
