@@ -12,11 +12,19 @@
   schema differences and foreign-key violations are errors. Conflicts abort unless a
   closure decides otherwise. See Documentation/RecoveryAndChangesets.md.
 - `SQLiteError.Code.changesetConflict`.
-- `SQLiteSwiftSearch`, a product without trait or dependency: search an existing FTS5
-  table with typing errors (`datenbnak` finds `Datenbank`) and other spellings (`Strasse`
-  finds `Straße`, and with `SearchFolding.german` `Mueller` finds `Müller`). It compares
-  search words with the index's own words (`fts5vocab`); the index doesn't change.
-  Exact rows come first, corrected ones are marked.
+- `SQLiteSwiftSearch`, a product without trait or dependency: full-text search with one
+  request for words, beginnings and parts of words, typing errors (`datenbnak` finds
+  `Datenbank`) and other spellings (`Strasse` finds `Straße`, and with
+  `SQLiteSearchFolding.german` `Mueller` finds `Müller`). `createSearchIndex(_:)` sets up
+  an FTS5 index that triggers keep current. `SQLiteSearcher` returns records or chosen
+  columns with the kind of match, snippets and suggestions. Filters are `#Predicate` or
+  `SQLitePredicate` and apply before the limit. With the trait `SQLiteVector`, a request
+  can also search by meaning; both orders are combined by reciprocal rank fusion.
+- `SQLiteSwiftModels`: `SQLitePredicate(_:)` translates a Foundation `#Predicate` over a
+  `SQLiteFilterableRecord` to SQL. What it can't translate is an error.
+- `SQLitePredicate.exists(_:path:)`, `.missing(_:path:)` and `.hasType(_:path:_:)` tell a
+  missing JSON value from `null` and `true` from `1`. JSON paths accept quoted names
+  (`$."any name"`).
 
 ### Changed
 

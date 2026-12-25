@@ -1,55 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 
-/// How many typing errors a search word may contain.
-///
-/// An error is one inserted, missing or wrong letter, or two swapped neighbours.
-/// Short words tolerate fewer, because almost every short word is close to another.
-/// Words with a digit tolerate none: `2025` is not a misspelled `2026`.
-public struct SearchTypoTolerance: Sendable, Hashable {
-    /// The shortest word, in folded letters, that may contain one error.
-    public var minimumLengthForOne: Int
-    /// The shortest word, in folded letters, that may contain two errors.
-    public var minimumLengthForTwo: Int
-
-    /// Creates a tolerance.
-    ///
-    /// - Parameters:
-    ///   - minimumLengthForOne: The shortest word that may contain one error.
-    ///   - minimumLengthForTwo: The shortest word that may contain two errors.
-    public init(minimumLengthForOne: Int, minimumLengthForTwo: Int) {
-        self.minimumLengthForOne = minimumLengthForOne
-        self.minimumLengthForTwo = minimumLengthForTwo
+/// The words of a search index, prepared for finding similar ones. An immutable snapshot.
+struct SearchVocabulary: Sendable {
+    /// An indexed word that resembles a search word.
+    struct Match: Sendable, Hashable {
+        var term: String
+        /// Typing errors between the folded words. 0 is another spelling of the same word.
+        var distance: Int
+        var rowCount: Int
     }
 
-    /// One error from 4 letters, two from 8.
-    public static let automatic = SearchTypoTolerance(minimumLengthForOne: 4, minimumLengthForTwo: 8)
-    /// No errors. Folded spellings still match.
-    public static let none = SearchTypoTolerance(minimumLengthForOne: .max, minimumLengthForTwo: .max)
-
-    func limit(for word: [Unicode.Scalar]) -> Int {
-        if word.contains(where: { $0.properties.numericType != nil }) { return 0 }
-        return word.count >= minimumLengthForTwo ? 2 : word.count >= minimumLengthForOne ? 1 : 0
+    /// The indexed words that contain a search word.
+    struct Containing: Sendable, Hashable {
+        /// Words that begin with it, most frequent first.
+        var beginnings: [String] = []
+        /// Words that contain it elsewhere, most frequent first.
+        var parts: [String] = []
     }
-}
 
-/// An indexed word that resembles a search word.
-public struct SearchTermMatch: Sendable, Hashable {
-    /// The word as the index stores it.
-    public var term: String
-    /// The number of typing errors between the folded words. 0 is another spelling of
-    /// the same word.
-    public var distance: Int
-    /// The number of rows that contain the word.
-    public var rowCount: Int
-}
-
-/// The words of a full-text index, prepared for finding similar ones.
-///
-/// A vocabulary is an immutable snapshot. It is safe to share between tasks, and
-/// searching it doesn't touch the database.
-public struct SearchVocabulary: Sendable {
-    /// The spellings that count as equal.
-    public let folding: SearchFolding
+    let folding: SQLiteSearchFolding
 
     // Sorted by folded length. Entry i has the letters offsets[i]..<offsets[i + 1].
     private var terms: [String] = []
@@ -60,15 +29,10 @@ public struct SearchVocabulary: Sendable {
     // The first entry with at least this many letters.
     private var firstEntry: [Int] = []
 
-    /// Creates a vocabulary.
-    ///
-    /// - Parameters:
-    ///   - entries: Each indexed word once, with the number of rows that contain it.
-    ///   - folding: The spellings that count as equal.
-    public init(_ entries: some Sequence<(term: String, rowCount: Int)>, folding: SearchFolding = .standard) {
+    init(_ entries: some Sequence<(term: String, rowCount: Int)>, folding: SQLiteSearchFolding = .standard) {
         self.folding = folding
         let folded = entries.map { ($0.term, $0.rowCount, folding.scalars(of: $0.term)) }
-            .sorted { $0.2.count < $1.2.count }
+            .sorted { ($0.2.count, $0.0) < ($1.2.count, $1.0) }
         for (term, rowCount, scalars) in folded {
             while firstEntry.count <= scalars.count { firstEntry.append(terms.count) }
             terms.append(term)
@@ -80,41 +44,68 @@ public struct SearchVocabulary: Sendable {
         firstEntry.append(terms.count)
     }
 
-    /// The number of indexed words.
-    public var count: Int { terms.count }
+    var count: Int { terms.count }
 
-    /// The indexed words that resemble a search word, closest first, then by the number
-    /// of rows, then by the word itself.
-    ///
-    /// - Parameters:
-    ///   - word: One search word.
-    ///   - tolerance: How many typing errors the word may contain.
-    ///   - limit: The most misspelled candidates to return. Other spellings of the same
-    ///     word (distance 0) are always returned and don't count.
-    public func matches(
-        for word: String, tolerance: SearchTypoTolerance = .automatic, limit: Int = 5
-    ) -> [SearchTermMatch] {
+    /// Similar words, closest first, then by the number of rows, then by the word itself.
+    /// Other spellings of the same word (distance 0) don't count against `limit`.
+    func matches(for word: String, tolerance: SQLiteSearchTypoTolerance?, limit: Int) -> [Match] {
         let scalars = folding.scalars(of: word)
         guard !scalars.isEmpty, !terms.isEmpty else { return [] }
-        let errors = tolerance.limit(for: scalars)
+        let errors = tolerance?.limit(for: scalars) ?? 0
         let query = scalars.map(\.value)
         let mask = Self.mask(query[...])
         let longest = firstEntry.count - 1
         let first = firstEntry[min(max(query.count - errors, 0), longest)]
         let end = firstEntry[min(query.count + errors + 1, longest)]
         var comparison = EditDistance(query, maximumOtherCount: query.count + errors)
-        var found: [SearchTermMatch] = []
+        var found: [Match] = []
         // One error changes the set of letters by at most two.
         for entry in first..<max(first, end) where (masks[entry] ^ mask).nonzeroBitCount <= 2 * errors {
             if let distance = comparison.distance(to: letters, offsets[entry]..<offsets[entry + 1], limit: errors) {
-                found.append(SearchTermMatch(term: terms[entry], distance: distance, rowCount: rowCounts[entry]))
+                found.append(Match(term: terms[entry], distance: distance, rowCount: rowCounts[entry]))
             }
         }
-        found.sort {
-            ($0.distance, -$0.rowCount, $0.term) < ($1.distance, -$1.rowCount, $1.term)
-        }
+        found.sort { ($0.distance, -$0.rowCount, $0.term) < ($1.distance, -$1.rowCount, $1.term) }
         let spellings = found.prefix { $0.distance == 0 }.count
         return Array(found.prefix(spellings + max(0, limit)))
+    }
+
+    /// Longer words that contain `word`, at most `limit` of each kind.
+    ///
+    /// A part inside a word needs three letters, or one in scripts written without spaces,
+    /// where a whole phrase is indexed as one word.
+    func containing(_ word: String, limit: Int) -> Containing {
+        let scalars = folding.scalars(of: word)
+        guard let firstScalar = scalars.first, !terms.isEmpty else { return Containing() }
+        let query = scalars.map(\.value)
+        let mask = Self.mask(query[...])
+        let findsParts = query.count >= 3 || scalars.contains { $0.properties.generalCategory == .otherLetter }
+        let start = firstEntry[min(query.count + 1, firstEntry.count - 1)]
+        var beginnings: [Int] = []
+        var parts: [Int] = []
+        for entry in start..<terms.count where masks[entry] & mask == mask {
+            let end = offsets[entry + 1] - query.count
+            var position = offsets[entry]
+            while position <= end {
+                if letters[position] == firstScalar.value, matches(query, at: position) {
+                    if position == offsets[entry] { beginnings.append(entry) } else { parts.append(entry) }
+                    break
+                }
+                guard findsParts else { break }
+                position += 1
+            }
+        }
+        return Containing(beginnings: mostFrequent(beginnings, limit), parts: mostFrequent(parts, limit))
+    }
+
+    private func matches(_ query: [UInt32], at position: Int) -> Bool {
+        for index in 1..<max(1, query.count) where letters[position + index] != query[index] { return false }
+        return true
+    }
+
+    private func mostFrequent(_ entries: [Int], _ limit: Int) -> [String] {
+        entries.sorted { (-rowCounts[$0], $0) < (-rowCounts[$1], $1) }
+            .prefix(limit).map { terms[$0] }
     }
 
     private static func mask(_ letters: ArraySlice<UInt32>) -> UInt32 {

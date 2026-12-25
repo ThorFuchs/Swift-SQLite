@@ -69,6 +69,7 @@ pinned, unmodified SQLite amalgamation.
 - ``SQLiteCompareAndSetResult``
 - ``SQLitePredicate``
 - ``SQLiteJSONPath``
+- ``SQLiteJSONType``
 - ``SQLiteKeysetCursor``
 - ``SQLiteKeysetPage``
 - ``SQLiteAssignment``

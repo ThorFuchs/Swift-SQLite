@@ -101,13 +101,14 @@ flowchart BT
     Server["SQLiteSwiftServer<br/>traits: Metrics, Tracing,<br/>Logging, ServiceLifecycle"] --> Core
     JSON["SQLiteSwiftJSON<br/>trait: SwiftJSON"] --> Models
     Vector["SQLiteSwiftVector<br/>trait: SQLiteVector"] --> Core
-    Search["SQLiteSwiftSearch"] --> Core
+    Search["SQLiteSwiftSearch"] --> Models
+    Search --> Vector
     Changesets["SQLiteSwiftChangesets<br/>trait: SQLiteChangesets"] --> Core
 ```
 
 | | |
 | --- | --- |
-| **Products** | `SQLiteSwift` (the library) and `SQLiteSwiftTesting` (conformance kit and test helpers); opt-in model layer: `SQLiteSwiftModels` and `SQLiteSwiftModelContext`; server bridges: `SQLiteSwiftServer`; Swift-JSON codecs: `SQLiteSwiftJSON`; vector search: `SQLiteSwiftVector` (Documentation/VectorSearch.md); typo-tolerant full-text search: `SQLiteSwiftSearch`; logical changesets: `SQLiteSwiftChangesets` (Documentation/RecoveryAndChangesets.md) |
+| **Products** | `SQLiteSwift` (the library) and `SQLiteSwiftTesting` (conformance kit and test helpers); opt-in model layer: `SQLiteSwiftModels` and `SQLiteSwiftModelContext`; server bridges: `SQLiteSwiftServer`; Swift-JSON codecs: `SQLiteSwiftJSON`; vector search: `SQLiteSwiftVector` (Documentation/VectorSearch.md); full-text search with typing errors, parts of words, filters and meaning: `SQLiteSwiftSearch`; logical changesets: `SQLiteSwiftChangesets` (Documentation/RecoveryAndChangesets.md) |
 | **Platforms** | macOS 15+, iOS 18+, Linux (x86_64 and arm64) |
 | **Toolchain** | Swift 6.2 or later (CI: 6.2.0, 6.2.3, 6.4; the `Logging` and `ServiceLifecycle` traits need 6.2.3; `SwiftJSON` works from 6.2.3 with Swift-JSON 1.14.1 or later, older ones need 6.4), Swift 6 language mode, strict concurrency, typed throws |
 | **SQLite** | The system SQLite on Apple platforms; a pinned, unmodified SQLite 3.55.0 amalgamation on Linux ([provenance](Sources/CSQLiteSwift/PROVENANCE.md)) |

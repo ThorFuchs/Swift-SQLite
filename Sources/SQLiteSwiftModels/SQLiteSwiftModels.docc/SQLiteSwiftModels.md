@@ -44,6 +44,11 @@ observable editing context in an app, see the `SQLiteSwiftModelContext` module.
 
 - ``SQLiteCodec``
 
+### Filtering with #Predicate
+
+- ``SQLiteFilterableRecord``
+- ``SQLiteFilterColumn``
+
 ### Versions and snapshots
 
 - ``SQLiteRecordVersion``

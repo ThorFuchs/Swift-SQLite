@@ -212,12 +212,12 @@ let package = Package(
         ),
         .target(
             name: "SQLiteSwiftSearch",
-            dependencies: ["SQLiteSwift"],
+            dependencies: ["SQLiteSwift", "SQLiteSwiftModels", "SQLiteSwiftVector"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
             name: "SQLiteSwiftSearchTests",
-            dependencies: ["SQLiteSwiftSearch", "SQLiteSwift", "SQLiteSwiftTesting"],
+            dependencies: ["SQLiteSwiftSearch", "SQLiteSwiftModels", "SQLiteSwiftVector", "SQLiteSwift", "SQLiteSwiftTesting"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .target(

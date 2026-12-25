@@ -194,8 +194,38 @@ struct JSONTests {
         }
     }
 
+    @Test("Quoted path names, existence apart from JSON null, and JSON types")
+    func existenceAndTypes() async throws {
+        let directory = try SQLiteTemporaryDirectory()
+        let database = try await SQLiteDatabase.open(
+            SQLiteConfiguration(path: directory.file("types.sqlite")), migrations: [])
+        try await database.write { (tx) throws(SQLiteError) in
+            try tx.executeScript(#"""
+                CREATE TABLE docs (id INTEGER PRIMARY KEY, body TEXT NOT NULL);
+                INSERT INTO docs (body) VALUES ('{"it''s-on": true}'), ('{"it''s-on": 1}'), ('{"it''s-on": null}'), ('{}'), ('{"it''s-on": {"a b": "1"}}');
+                """#)
+        }
+        func ids(_ filter: SQLitePredicate) async throws -> [Int64] {
+            try await database.read { (tx) throws(SQLiteError) in
+                try tx.queryPage(table: "docs", columns: ["id"], keyColumns: ["id"], filter: filter, limit: 10)
+                    .rows.map { row throws(SQLiteError) in try row.integer(0) }
+            }
+        }
+        let path: SQLiteJSONPath = #"$."it's-on""#
+        #expect(try await ids(.exists("body", path: path)) == [1, 2, 3, 5])
+        #expect(try await ids(.missing("body", path: path)) == [4])
+        #expect(try await ids(.not(.exists("body", path: path))) == [4])
+        #expect(try await ids(.hasType("body", path: path, .true)) == [1])
+        #expect(try await ids(.hasType("body", path: path, .null)) == [3])
+        #expect(try await ids(.not(.hasType("body", path: path, .true))) == [2, 3, 4, 5])
+        #expect(try await ids(.equals("body", path: path, 1)) == [1, 2])
+        #expect(try await ids(.equals("body", path: #"$."it's-on"."a b""#, "1")) == [5])
+        await database.close()
+    }
+
     @Test("Unsafe or unsupported paths and NULL comparisons are refused", arguments: [
         "status", "$.a'b", "$..a", "$.1a", "$[x]", "$.a b", "$.a]", "$[1", "", "$.a\u{0}",
+        #"$."a"#, #"$."a\b""#, "$.\"a\n\"", #"$."a"b"#,
     ])
     func refusedPaths(path: String) {
         let error = rejection { () throws(SQLiteError) in _ = try SQLitePredicate.equals("body", path: SQLiteJSONPath(path), "x").render() }
