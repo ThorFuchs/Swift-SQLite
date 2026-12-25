@@ -51,7 +51,7 @@ func payloadRanges(_ checks: Checks, path: String) async throws {
 }
 
 /// Reconstruction from a verified backup after a propagated deletion; derived search
-/// rebuilt from authoritative rows. Logical changesets stay a separate, held mode.
+/// rebuilt from authoritative rows. Logical changesets are a separate mode.
 func reconstruction(_ checks: Checks, path: String, backupPath: String) async throws {
     let seed = makeSeed()
     let database = try await SQLiteDatabase.open(SQLiteConfiguration(path: path), migrations: consumerMigrations)
