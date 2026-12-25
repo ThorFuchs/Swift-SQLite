@@ -7,7 +7,7 @@ writes; the product declares vector columns, prepares every connection to search
 them, and validates embeddings before they reach SQL.
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.8.0", traits: ["SQLiteVector"])
+.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.9.0", traits: ["SQLiteVector"])
 // target dependency:
 .product(name: "SQLiteSwiftVector", package: "Swift-SQLite")
 ```

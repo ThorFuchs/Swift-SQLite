@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.9.0 — 2026-12-25
+
+New is one search over words, parts of words, typing errors and meaning, with typed
+filters. Changesets are a new opt-in. The Swift API has no breaking change from 1.8.0.
+
 ### Added
 
 - `SQLiteSwiftChangesets`, switched on by the new `SQLiteChangesets` trait: capture the
