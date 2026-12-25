@@ -54,7 +54,8 @@ amalgamation update; `--check` fails if the committed headers are out of date.
   `CSQLiteSwiftSupport` and every `SQLiteSwift` object reference only prefixed ones.
 - `IsolatedEngineTests` (compiled only with the trait) reads the engine's version
   back through SQLiteSwift and compares it with the vendored header, then loads the
-  system SQLite into the same process and uses both engines side by side.
+  system SQLite into the same process and uses both engines side by side: each keeps its
+  own transactions and its own soft heap limit. The two engines never open the same file.
 - CI runs both on Linux (x86_64, arm64) and on the GitHub-hosted macOS job, along
   with the full suite under the trait.
 
