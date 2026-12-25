@@ -100,18 +100,64 @@ Results are exact: `vector_full_scan` compares the query with every row.
 SELECT rowid, distance FROM vector_full_scan('docs', 'emb', ?, 10) ORDER BY distance, rowid;
 
 -- Filtered top-k: stream every distance, filter, then limit.
-SELECT d.id FROM vector_full_scan('docs', 'emb', ?) AS v JOIN docs AS d ON d.id = v.rowid
+SELECT d.id FROM vector_full_scan('docs', 'emb', ?) AS v CROSS JOIN docs AS d ON d.id = v.rowid
 WHERE d.tier = 'gold' ORDER BY v.distance, d.id LIMIT 10;
 ```
 
 Never filter the result of a global top-k: with a selective filter it returns few
-or no rows. The streaming form costs about one full scan, 1.2–1.4× the global top-k
-in the V1 measurements. A hybrid ranking fuses FTS5 `bm25` ranks and vector ranks
+or no rows. The streaming form costs about one full scan, 1.1× the global top-k in
+the measurements below. A hybrid ranking fuses FTS5 `bm25` ranks and vector ranks
 by reciprocal rank fusion in one statement; the scoped variant puts the filter into
 both lists.
 
-`vector_quantize` writes metadata, so it runs only in a write. Readers refuse it
-with `readOnly`.
+Put the scan first and join with `CROSS JOIN`, which fixes the order in SQLite.
+SQLite-Vector tells the planner that a top-k scan costs almost nothing. With a plain
+`JOIN` and an indexed filter the planner may repeat the scan for every matching row:
+the same result took 0.6 s instead of 7 ms with 100 matching rows out of 10,000.
+
+Searches read the rows themselves, so they follow every insert, update, delete,
+rollback and reopen. A read keeps its snapshot while a write commits. A scan stops at
+the operation's limits, such as `maxInstructions`.
+
+## Quantized search
+
+Use `vector_full_scan`. SQLite-Vector's quantized index (`vector_quantize`,
+`vector_quantize_scan`) can return wrong results without an error, so this product
+doesn't support it for answers that must be right:
+
+- The index is a copy. Later inserts are missing and deleted rows still appear until
+  the next `vector_quantize`.
+- Each connection reads the index's scales only when it opens. Readers that are open
+  while `vector_quantize` runs keep the old scales and return wrong distances until the
+  database is closed and opened again.
+- After a rollback of `vector_quantize`, the writer keeps the scales that were rolled back.
+
+`vector_quantize` writes, so readers refuse it with `readOnly`. `VectorStateTests`
+records each of these cases and will show when an update of SQLite-Vector changes one.
+
+## Measurements
+
+10,000 clustered vectors, cosine distance, k = 10, 100 queries; the median of three
+runs on Linux x86_64 (Intel Xeon 2.10 GHz, 4 cores, SQLite 3.55.0, SQLite-Vector 1.2.0,
+release build). They are not Apple numbers.
+
+| | 384 dimensions | 768 dimensions |
+| --- | --- | --- |
+| Exact top-k, p50 / p95 | 7.1 / 9.4 ms | 13.3 / 15.8 ms |
+| Exact top-k, recall | 1.00 | 1.00 |
+| Filtered (1 % of rows), p50 / p95 | 7.8 / 9.1 ms | 13.8 / 17.4 ms |
+| Filtered, recall | 1.00 | 1.00 |
+| Filter after a global top-k, recall | 0.01 | 0.01 |
+| Insert 10,000 rows in one transaction | 81 ms | 143 ms |
+| Update one row, one transaction, p50 | 0.09 ms | 0.09 ms |
+| Open an existing database | 3.0 ms | 2.9 ms |
+| Peak memory added by insert and search | 6 MiB | 6 MiB |
+| File size (vectors alone) | 19.7 MiB (14.6) | 39.3 MiB (29.3) |
+| Quantized top-k, p50, for comparison | 3.4 ms | 7.5 ms |
+| Quantized top-k, recall | 0.98 | 0.99 |
+
+A scan reads every row, so its time grows with the number of rows and dimensions.
+Repeat the measurements with [Experiments/VectorBenchmark](../Experiments/VectorBenchmark).
 
 ## Limits
 
