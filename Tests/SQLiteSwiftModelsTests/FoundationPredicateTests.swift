@@ -40,9 +40,12 @@ struct FoundationPredicateTests {
         ]
     }
 
-    static let items = (0..<24).map { number in
-        Item(id: Int64(number), name: "n\(number)", note: [nil, "a", "b"][number % 3], size: number / 4,
-             isDone: number % 2 == 0, level: number % 5 == 0 ? .high : .low, owner: Owner(name: ["ada", "bob"][number / 12]))
+    static let items: [Item] = (0..<24).map { (number: Int) -> Item in
+        let notes: [String?] = [nil, "a", "b"]
+        let owner = Owner(name: number < 12 ? "ada" : "bob")
+        return Item(
+            id: Int64(number), name: "n\(number)", note: notes[number % 3], size: number / 4,
+            isDone: number % 2 == 0, level: number % 5 == 0 ? .high : .low, owner: owner)
     }
 
     /// Swift evaluates the same predicate; SQL must select the same rows.

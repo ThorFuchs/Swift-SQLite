@@ -271,17 +271,19 @@ struct SearcherTests {
     @Test("Searches run side by side")
     func concurrent() async throws {
         try await Self.withSearcher { searcher, database in
+            // Inside `addTask`, Swift 6.2 can't infer the type of the closure.
+            @Sendable func update(_ number: Int) async throws {
+                try await database.write { tx throws(SQLiteError) in
+                    try tx.execute("UPDATE articles SET summary = ? WHERE number = 2", [.integer(Int64(number))])
+                }
+            }
             try await withThrowingTaskGroup(of: Void.self) { group in
                 for number in 0..<20 {
                     group.addTask {
                         let results = try await searcher.search("datenbnak")
                         #expect(results.count == 4)
                     }
-                    group.addTask {
-                        try await database.write { tx throws(SQLiteError) in
-                            try tx.execute("UPDATE articles SET summary = ? WHERE number = 2", [.integer(Int64(number))])
-                        }
-                    }
+                    group.addTask { try await update(number) }
                 }
                 try await group.waitForAll()
             }
