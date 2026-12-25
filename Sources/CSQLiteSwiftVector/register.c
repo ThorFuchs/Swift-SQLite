@@ -28,11 +28,45 @@ void csqliteswift_vector_init_distance_functions_once(bool force_cpu) {
 // Connections register one at a time, so sqlite3_vector_init never overlaps itself.
 static pthread_mutex_t registration = PTHREAD_MUTEX_INITIALIZER;
 
+// SQLite-Vector's quantized index can return wrong results without an error (stale
+// rows, old scales on open connections; Documentation/VectorSearch.md). Its entry
+// points are replaced on every connection by ones that only fail.
+#define QUANTIZED_REFUSED "quantized vector search is not supported, use vector_full_scan"
+
+static void refuse_function(sqlite3_context *context, int count, sqlite3_value **values) {
+    (void)count; (void)values;
+    sqlite3_result_error(context, QUANTIZED_REFUSED, -1);
+}
+
+static int refuse_table(sqlite3 *db, void *aux, int argc, const char *const *argv, sqlite3_vtab **table, char **message) {
+    (void)db; (void)aux; (void)argc; (void)argv; (void)table;
+    *message = sqlite3_mprintf("%s", QUANTIZED_REFUSED);
+    return SQLITE_ERROR;
+}
+
+// No xCreate, like the modules it replaces: usable only as a table-valued function.
+static const sqlite3_module refused_module = { .iVersion = 0, .xConnect = refuse_table };
+
+static int refuse_quantized(sqlite3 *db) {
+    static const struct { const char *name; int arguments; } functions[] = {
+        {"vector_quantize", 2}, {"vector_quantize", 3}, {"vector_quantize_memory", 2},
+        {"vector_quantize_preload", 2}, {"vector_quantize_cleanup", 2},
+    };
+    static const char *const modules[] = {"vector_quantize_scan", "vector_quantize_scan_stream"};
+    int rc = SQLITE_OK;
+    for (size_t i = 0; rc == SQLITE_OK && i < sizeof functions / sizeof *functions; i++)
+        rc = sqlite3_create_function(db, functions[i].name, functions[i].arguments, SQLITE_UTF8, NULL,
+                                     refuse_function, NULL, NULL);
+    for (size_t i = 0; rc == SQLITE_OK && i < sizeof modules / sizeof *modules; i++)
+        rc = sqlite3_create_module(db, modules[i], &refused_module, NULL);
+    return rc;
+}
+
 int csqliteswift_vector_register(void *db, char **message) {
     pthread_mutex_lock(&registration);
     int rc = sqlite3_vector_init((sqlite3 *)db, message, NULL);
     pthread_mutex_unlock(&registration);
-    return rc;
+    return rc == SQLITE_OK ? refuse_quantized((sqlite3 *)db) : rc;
 }
 
 void csqliteswift_vector_free(char *message) { sqlite3_free(message); }

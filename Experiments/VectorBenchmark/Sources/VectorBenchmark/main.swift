@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Usage: VectorBenchmark <directory> <rows> <dimension> [queries]
-// Builds one store of clustered vectors and measures exact, filtered and quantized
+// Builds one store of clustered vectors and measures exact and filtered
 // search against distances computed in Swift. Prints one JSON object.
 
 import Foundation
@@ -157,17 +157,6 @@ report["filterAfterTopKPlainJoin"] = try await measure(
     filterAfterTopK("JOIN"), over: Array(queries.prefix(3)), eligible: { $0 % 100 == 7 })
 report["peakAddedMiB"] = rounded(peakMiB() - peakBefore)
 
-// The quantized index, for comparison only: see Documentation/VectorSearch.md.
-report["quantizeMs"] = rounded(try await milliseconds {
-    _ = try await database.write { tx throws(SQLiteError) in try tx.query("SELECT vector_quantize('docs', 'emb')").count }
-})
-_ = try await database.checkpoint(.truncate)
-let quantizedBytes = try FileManager.default.attributesOfItem(atPath: path)[.size] as? Int ?? 0
-report["quantizedAddedMiB"] = rounded(Double(quantizedBytes - plainBytes) / 1_048_576)
-await database.close()
-database = try await SQLiteDatabase.open(configuration, migrations: migrations)  // readers load the new scales
-report["quantized"] = try await measure(
-    "SELECT rowid FROM vector_quantize_scan('docs', 'emb', ?, \(k)) ORDER BY distance, rowid")
 let settings = try await database.effectiveSettings()
 report["sqlite"] = settings.sqliteVersion
 report["sqliteVector"] = SQLiteVectorSearch.extensionVersion ?? "none"

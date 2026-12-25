@@ -121,9 +121,8 @@ the operation's limits, such as `maxInstructions`.
 
 ## Quantized search
 
-Use `vector_full_scan`. SQLite-Vector's quantized index (`vector_quantize`,
-`vector_quantize_scan`) can return wrong results without an error, so this product
-doesn't support it for answers that must be right:
+Not supported. SQLite-Vector also has a quantized index (`vector_quantize`,
+`vector_quantize_scan`), but it can return wrong results without an error:
 
 - The index is a copy. Later inserts are missing and deleted rows still appear until
   the next `vector_quantize`.
@@ -132,8 +131,10 @@ doesn't support it for answers that must be right:
   database is closed and opened again.
 - After a rollback of `vector_quantize`, the writer keeps the scales that were rolled back.
 
-`vector_quantize` writes, so readers refuse it with `readOnly`. `VectorStateTests`
-records each of these cases and will show when an update of SQLite-Vector changes one.
+So every `vector_quantize` function and table fails with an error that points to
+`vector_full_scan`. In the measurements below quantized search took about half the time
+of exact search (3.4 and 7.5 ms), with a recall of 0.98 and 0.99. An index that an earlier
+version stored in a file stays there unused.
 
 ## Measurements
 
@@ -153,8 +154,6 @@ release build). They are not Apple numbers.
 | Open an existing database | 3.0 ms | 2.9 ms |
 | Peak memory added by insert and search | 6 MiB | 6 MiB |
 | File size (vectors alone) | 19.7 MiB (14.6) | 39.3 MiB (29.3) |
-| Quantized top-k, p50, for comparison | 3.4 ms | 7.5 ms |
-| Quantized top-k, recall | 0.98 | 0.99 |
 
 A scan reads every row, so its time grows with the number of rows and dimensions.
 Repeat the measurements with [Experiments/VectorBenchmark](../Experiments/VectorBenchmark).

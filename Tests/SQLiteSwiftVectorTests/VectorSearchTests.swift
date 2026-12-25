@@ -149,12 +149,12 @@ struct VectorSearchTests {
         let directory = try SQLiteTemporaryDirectory()
         var database = try await SQLiteDatabase.open(configuration(directory), migrations: Self.migrations)
         _ = try await seed(database)
-        // vector_quantize writes metadata: a reader refuses it.
+        // Not even SQLite-Vector's own metadata can be written on a reader.
         do {
             _ = try await database.read { tx throws(SQLiteError) in
-                try tx.query("SELECT vector_quantize('docs', 'emb')")
+                try tx.query("DELETE FROM _sqliteai_vector")
             }
-            Issue.record("a reader quantized")
+            Issue.record("a reader wrote metadata")
         } catch {
             #expect(error.code == .readOnly)
         }
