@@ -33,7 +33,7 @@ try await database.write { tx throws(SQLiteError) in
 }
 let ids = try await database.read { tx throws(SQLiteError) in
     try tx.query("""
-        SELECT d.id FROM vector_full_scan('docs', 'emb', ?) AS v JOIN docs AS d ON d.id = v.rowid
+        SELECT d.id FROM vector_full_scan('docs', 'emb', ?) AS v CROSS JOIN docs AS d ON d.id = v.rowid
         WHERE d.tier = 'gold' ORDER BY v.distance, d.id LIMIT 10
         """, [query.sqliteValue])
 }
