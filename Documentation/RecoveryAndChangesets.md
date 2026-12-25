@@ -4,7 +4,8 @@ Issue #71 asks which local recovery and change-transport modes a SQLiteSwift sto
 rely on, and how each is verified. This page gives three separate decisions, one for
 each mode, and the evidence behind them. Both experiments use disposable temporary
 databases, generated data and a local destination. Neither adds a dependency,
-service or credential to the shipping graph, and the public API is unchanged.
+service or credential to the shipping graph. Changesets are available behind an opt-in
+trait since that evaluation; see [Using changesets](#using-changesets).
 
 ```text
 cd Experiments/SessionChangesets && swift test                      # session extension
@@ -18,7 +19,7 @@ cd Experiments/Replication && swift build -c release && LITESTREAM=/path/to/lite
 | --- | --- | --- |
 | Page/WAL replication (Litestream) | **Compatible, operator-side, not shipped.** Document it as a deployment option for server stores. No dependency, no API. | Seed, interruption, reseed, deletes and restore all reproduce the source, with integrity intact, under the unchanged single writer. A current replica propagates deletes, so it isn't a recovery point by itself. |
 | Historical recovery | **Keep the core `backup(to:)` plus `integrityCheck()` as the verifiable recovery point.** Retention is the application's policy. A replication tool's retained history is a second layer that the operator configures. | `backup` copies one read snapshot page by page, syncs it and removes a partial copy. Litestream's point-in-time restore brought back rows deleted after the chosen time, but only within its retention window. |
-| Logical changesets (session extension) | **Qualified for one-way transport between stores of the same schema, as an opt-in candidate. Not enabled in the shipping engine.** | Capture and apply are exact for declared, non-null primary keys, and conflicts are always reported. It has blockers that need guard rails: a missing target table is skipped silently, and some tables are never captured. Turning it on changes the engine's compile options, which is an owner decision. |
+| Logical changesets (session extension) | **Available for one-way transport between stores of the same schema, behind the `SQLiteChangesets` trait. Off by default.** | Capture and apply are exact for declared, non-null primary keys, and conflicts are always reported. SQLite alone skips a missing target table silently and never captures some tables; `SQLiteSwiftChangesets` turns both into errors. Without the trait the engine's compile options are unchanged. |
 
 Bidirectional sync isn't decided here. The outlook at the end lists what a candidate
 would have to settle first.
@@ -93,8 +94,41 @@ was never opened is a hope.
 
 `Experiments/SessionChangesets` builds the vendored amalgamation a second time, with
 `SQLITE_ENABLE_SESSION` and `SQLITE_ENABLE_PREUPDATE_HOOK`, as a separate C target.
-Both flags are required. The shipping engine is unchanged, and Apple's system SQLite
-on the macOS CI runner already includes the extension.
+Both flags are required. The findings below describe SQLite's own behavior; the guards in
+`SQLiteSwiftChangesets` follow from them.
+
+### Using changesets
+
+```swift
+.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "<next release>", traits: ["SQLiteChangesets"])
+// target dependency: .product(name: "SQLiteSwiftChangesets", package: "Swift-SQLite")
+
+let (_, changeset) = try await source.write { tx throws(SQLiteError) in
+    try tx.capturingChanges(to: ["documents"]) { () throws(SQLiteError) in
+        try tx.execute("DELETE FROM documents WHERE id = ?", [.integer(id)])
+    }
+}
+try await target.write { tx throws(SQLiteError) in try tx.apply(changeset) }
+```
+
+The trait enables `IsolatedEngine`, so Apple apps link the vendored engine instead of the
+system SQLite. Without the trait both calls throw `invalidConfiguration`.
+
+| Guard | What happens |
+| --- | --- |
+| A table without a key, with a key that may be NULL, a virtual or shadow table, a view | The capture throws `invalidArgument` before the closure runs |
+| A schema change inside a capture | `schemaMismatch` |
+| A `DELETE` without `WHERE`, prepared earlier | Captured. SQLite would clear the table without telling the session, so cached statements are dropped first |
+| A table that is missing at the target, or has other columns or another key | `schemaMismatch` before anything is applied |
+| A conflict | Aborts unless the caller's closure answers `.skip` or `.replace` |
+| A foreign-key violation after the apply | Always refused with `changesetConflict` |
+| Cascades | Not run at the target; the changeset carries them |
+| Any failure while applying | The target stays as it was, also if the caller catches the error and commits |
+
+Up to the caller: the order of changesets and applying each once, the meaning of the
+schema beyond column names, triggers at the target that write to captured tables, and
+`requestResync()` on a model store after an apply. `swift test --traits SQLiteChangesets
+--filter SQLiteSwiftChangesetsTests` runs the tests for this list.
 
 ### What is captured (CaptureTests)
 
@@ -133,7 +167,8 @@ with the size of the rows touched. Keep capture units small.
 
 ### Blockers and guard rails
 
-A mode that misses a mutation without saying so is blocked until a guard covers it:
+A mode that misses a mutation without saying so is blocked until a guard covers it.
+`SQLiteSwiftChangesets` covers these:
 
 1. **Missing tables are skipped silently.** The receiver must compare the schema
    version first and pass a table filter that fails on any unknown table.
