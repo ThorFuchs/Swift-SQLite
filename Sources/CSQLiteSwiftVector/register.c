@@ -25,8 +25,7 @@ void csqliteswift_vector_init_distance_functions_once(bool force_cpu) {
     pthread_once(&kernels_once, select_kernels);
 }
 
-// sqlite3_vector_init also stores a shared mutex pointer in a static; registering
-// one connection at a time keeps those stores from racing each other.
+// Connections register one at a time, so sqlite3_vector_init never overlaps itself.
 static pthread_mutex_t registration = PTHREAD_MUTEX_INITIALIZER;
 
 int csqliteswift_vector_register(void *db, char **message) {
