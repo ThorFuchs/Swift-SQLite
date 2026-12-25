@@ -42,3 +42,32 @@ macOS 27.3, Swift 6.4.2, release build. Raw data:
   record, and still commits each batch once.
 
 These numbers are a reference for regressions, not a guarantee.
+
+## Default engine and `IsolatedEngine`
+
+`Scripts/compare_engines.py --output DIR` builds the suite with the platform's default
+engine and with the [`IsolatedEngine` trait](IsolatedEngine.md), and compares build time,
+size, memory and latency in alternating runs. The "Engine comparison" workflow runs it on
+Linux and macOS.
+
+Linux x86_64 (4 virtual CPUs, Swift 6.4.2). Latency is the median of five runs, with the
+range in parentheses:
+
+| | default engine | `IsolatedEngine` |
+| --- | --- | --- |
+| Clean debug build | 9.5 s | 10.7 s |
+| Stripped debug executable | 3.99 MiB | 3.99 MiB |
+| Clean release build | 28.5 s | 28.1 s |
+| Stripped release executable | 1.92 MiB | 1.92 MiB |
+| Peak memory of the benchmarks | 32.6 MiB | 32.6 MiB |
+| write: 500 single-row transactions | 233.5 ms (205.3–278.6) | 214.6 ms (172.6–254.0) |
+| write: 50,000 rows in one transaction | 103.2 ms (98.2–116.6) | 104.0 ms (93.1–114.4) |
+| read: 20,000 point reads, 8 tasks | 366.7 ms (350.4–381.6) | 366.6 ms (340.5–378.7) |
+| read: keyset scan of 10,000 rows | 13.8 ms (10.9–14.0) | 13.1 ms (11.9–15.0) |
+| write: 500 compare-and-set updates | 236.4 ms (220.3–259.2) | 230.6 ms (211.2–256.1) |
+| model: 200 batches of 10 inserts | 216.2 ms (186.8–245.6) | 226.0 ms (205.0–300.4) |
+
+On Linux both columns are the same engine with the same options, so only the symbol
+names differ. Size and memory are equal, and the latency ranges overlap. On Apple
+platforms the default is the system SQLite, so there the trait adds the engine's code to
+the app and can change latency; those numbers are not recorded here yet.
