@@ -7,13 +7,12 @@ import SQLiteSwiftVector
 import Testing
 
 /// What a search sees after writes (issue #66): exact search reads the rows themselves,
-/// a quantized index is a copy that goes stale without an error.
+/// and quantized search, which reads a copy, is refused.
 @Suite("Vector search after writes", .timeLimit(.minutes(2)))
 struct VectorStateTests {
     static let dimension = 8
     static let column = SQLiteVectorColumn(table: "docs", column: "emb", dimension: dimension)
     static let exact = "SELECT rowid FROM vector_full_scan('docs', 'emb', ?, 5) ORDER BY distance, rowid"
-    static let quantized = "SELECT rowid FROM vector_quantize_scan('docs', 'emb', ?, 5) ORDER BY distance, rowid"
 
     func open(_ directory: SQLiteTemporaryDirectory) async throws -> SQLiteDatabase {
         var configuration = SQLiteConfiguration(path: directory.file("state.sqlite"))
@@ -116,75 +115,32 @@ struct VectorStateTests {
         await database.close()
     }
 
-    @Test("A quantized index misses later writes, without an error, until it is rebuilt")
-    func quantizedGoesStale() async throws {
+    /// SQLite-Vector's quantized index misses later writes, and open connections search it
+    /// with old scales, both without an error. So no connection offers it.
+    @Test("Quantized search is refused on the writer and on readers, exact search still works", arguments: [
+        "SELECT vector_quantize('docs', 'emb')",
+        "SELECT vector_quantize('docs', 'emb', 'qtype=UINT8')",
+        "SELECT vector_quantize_memory('docs', 'emb')",
+        "SELECT vector_quantize_preload('docs', 'emb')",
+        "SELECT vector_quantize_cleanup('docs', 'emb')",
+        "SELECT rowid FROM vector_quantize_scan('docs', 'emb', zeroblob(32), 5)",
+        "SELECT rowid FROM vector_quantize_scan('docs', 'emb', zeroblob(32))",
+        "SELECT rowid FROM vector_quantize_scan_stream('docs', 'emb', zeroblob(32))",
+    ])
+    func quantizedRefused(sql: String) async throws {
         let directory = try SQLiteTemporaryDirectory()
         let database = try await open(directory)
-        let (stale, current, rebuilt) = try await database.write { tx throws(SQLiteError) in
-            for id in 1...4 { try Self.insert(tx, Int64(id)) }
-            _ = try tx.query("SELECT vector_quantize('docs', 'emb')")
-            try Self.insert(tx, 5)
-            try tx.execute("DELETE FROM docs WHERE id = 2")
-            let stale = try Self.ids(tx, Self.quantized, near: 5)
-            let current = try Self.ids(tx, Self.exact, near: 5)
-            _ = try tx.query("SELECT vector_quantize('docs', 'emb')")
-            return (stale, current, try Self.ids(tx, Self.quantized, near: 5))
+        try await database.write { tx throws(SQLiteError) in for id in 1...4 { try Self.insert(tx, Int64(id)) } }
+        let onWriter = await #expect(throws: SQLiteError.self) {
+            _ = try await database.write { tx throws(SQLiteError) in try tx.query(sql).count }
         }
-        #expect(Set(stale) == [1, 2, 3, 4])       // finds a deleted row, misses the new one
-        #expect(Set(current) == [1, 3, 4, 5])
-        #expect(Set(rebuilt) == [1, 3, 4, 5] && rebuilt.first == 5)
-        await database.close()
-    }
-
-    /// SQLite-Vector keeps an index's scale on each connection and reads it only when the
-    /// column is prepared at open. Readers that are open already keep the old one.
-    @Test("Open readers search a new quantized index with old scales, without an error, until a reopen")
-    func quantizedReaders() async throws {
-        let directory = try SQLiteTemporaryDirectory()
-        var database = try await open(directory)
-        func distances() async throws -> [Double] {
-            try await database.read { tx throws(SQLiteError) in
-                try tx.query("SELECT distance FROM vector_quantize_scan('docs', 'emb', ?, 8) ORDER BY rowid", [try Self.value(3)])
-                    .map { row throws(SQLiteError) in try row.real(0) }
-            }
+        let onReader = await #expect(throws: SQLiteError.self) {
+            _ = try await database.read { tx throws(SQLiteError) in try tx.query(sql).count }
         }
-        try await database.write { tx throws(SQLiteError) in for id in 1...8 { try Self.insert(tx, Int64(id)) } }
-        #expect(try await nearest(database, 3) == 3)  // a reader is open now
-        try await database.write { tx throws(SQLiteError) in _ = try tx.query("SELECT vector_quantize('docs', 'emb')") }
-        let open = try await distances()
-        #expect(open.allSatisfy { $0 > 0.9 })          // even for the stored vector itself
-        await database.close()
-
-        database = try await self.open(directory)
-        let reopened = try await distances()
-        #expect(reopened[2] < 0.1)
-        #expect(reopened.enumerated().allSatisfy { $0.offset == 2 || $0.element > 0.5 })
+        for error in [onWriter, onReader] {
+            #expect(error?.description.contains("quantized vector search is not supported") == true, "\(String(describing: error))")
+        }
         #expect(try await nearest(database, 3) == 3)
-        await database.close()
-    }
-
-    @Test("A rolled-back quantization leaves its scales on the writer")
-    func quantizedRollback() async throws {
-        let directory = try SQLiteTemporaryDirectory()
-        let database = try await open(directory)
-        @Sendable func distance(_ tx: SQLiteTransaction) throws(SQLiteError) -> Double {
-            try tx.query("SELECT distance FROM vector_quantize_scan('docs', 'emb', ?, 8) WHERE rowid = 3", [try Self.value(3)])[0].real(0)
-        }
-        let before = try await database.write { tx throws(SQLiteError) in
-            for id in 1...8 { try Self.insert(tx, Int64(id)) }
-            _ = try tx.query("SELECT vector_quantize('docs', 'emb')")
-            return try distance(tx)
-        }
-        _ = await #expect(throws: SQLiteError.self) {
-            try await database.write { tx throws(SQLiteError) in
-                for id in 1...8 { try tx.execute("UPDATE docs SET emb = ? WHERE id = ?", [try Self.value(Int64(id), scale: 100), .integer(Int64(id))]) }
-                _ = try tx.query("SELECT vector_quantize('docs', 'emb')")
-                throw .invalidArgument("roll back")
-            }
-        }
-        let after = try await database.write { tx throws(SQLiteError) in try distance(tx) }
-        #expect(before < 0.1)
-        #expect(after > 0.5)
         await database.close()
     }
 

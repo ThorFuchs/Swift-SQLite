@@ -13,6 +13,12 @@
   closure decides otherwise. See Documentation/RecoveryAndChangesets.md.
 - `SQLiteError.Code.changesetConflict`.
 
+### Changed
+
+- `SQLiteVector` trait: SQLite-Vector's quantized search (`vector_quantize*`) now fails
+  with an error. It could return stale or wrong results without one. Use
+  `vector_full_scan`, which is exact; see Documentation/VectorSearch.md.
+
 ### Fixed
 
 - `SQLiteVector` trait: opening a connection while another one searched was a data race
