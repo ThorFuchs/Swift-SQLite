@@ -534,14 +534,14 @@ enum CapabilityReport {
     }
 
     static var linkage: String {
-        #if os(Linux)
+        #if os(Linux) || IsolatedEngine
         "vendored-amalgamation"
         #else
         "system"
         #endif
     }
 
-    /// The defines Package.swift passes to the amalgamation (Linux only).
+    /// The defines Package.swift passes to the amalgamation (Linux, or any platform with IsolatedEngine).
     static let manifestDefines = [
         "THREADSAFE=1", "DQS=0", "DEFAULT_MEMSTATUS=0", "OMIT_LOAD_EXTENSION", "OMIT_DEPRECATED",
         "ENABLE_API_ARMOR", "MAX_EXPR_DEPTH=1000", "ENABLE_FTS5",
@@ -616,7 +616,7 @@ struct ProfileBaselineTests {
         #expect(baseline.sqlVersion == s.sqliteVersion)
         #expect(baseline.sqlSourceID == s.sqliteSourceID)
         #expect(!s.compileOptions.isEmpty)
-        #if os(Linux)
+        #if os(Linux) || IsolatedEngine
         let vendored = try #require(baseline.expectedEngine)
         #expect(s.sqliteVersion == vendored.version)
         #expect(s.sqliteSourceID == vendored.sourceID)
@@ -642,10 +642,10 @@ struct ProfileBaselineTests {
         for (name, result) in baseline.features where result.status == .fail {
             Issue.record("\(name) failed: \(result.evidence)")
         }
-        #if os(Linux)
+        #if os(Linux) || IsolatedEngine
         #expect(throws: Never.self) { try baseline.require(.operational) }
         #else
-        // Apple platforms link the system SQLite; record, don't assume.
+        // Without the trait Apple platforms link the system SQLite; record, don't assume.
         print("operational missing on \(CapabilityReport.platform): \(CapabilityProfile.operational.missing(in: baseline.features))")
         #endif
     }
@@ -656,7 +656,7 @@ struct ProfileBaselineTests {
         #expect(baseline.features["sqliteVector"]?.status == .unsupported)
         let error = #expect(throws: ProfileUnsatisfied.self) { try baseline.require(.hybridSearch) }
         #expect(error?.missing.contains("sqliteVector") == true)
-        #if os(Linux)
+        #if os(Linux) || IsolatedEngine
         #expect(error == ProfileUnsatisfied(profile: "hybridSearch", missing: ["sqliteVector"]))
         #endif
     }
@@ -676,7 +676,8 @@ struct ProfileBaselineTests {
         #expect(decoded["schemaVersion"] as? Int == CapabilityReport.schemaVersion)
         let text = String(decoding: pretty, as: UTF8.self)
         #expect(!text.contains(NSTemporaryDirectory()))
-        #expect(!text.contains(FileManager.default.currentDirectoryPath))
+        let current = FileManager.default.currentDirectoryPath
+        if current != "/" { #expect(!text.contains(current)) }  // "/" in the iOS simulator
         #expect(!text.contains("profile.sqlite"))
         print("capability-report: " + String(decoding: try CapabilityReport.encode(object, pretty: false), as: UTF8.self))
         if let name = ProcessInfo.processInfo.environment["SQLITE_PROFILE_REPORT"], !name.isEmpty {
