@@ -12,6 +12,11 @@
   schema differences and foreign-key violations are errors. Conflicts abort unless a
   closure decides otherwise. See Documentation/RecoveryAndChangesets.md.
 - `SQLiteError.Code.changesetConflict`.
+- `SQLiteSwiftSearch`, a product without trait or dependency: search an existing FTS5
+  table with typing errors (`datenbnak` finds `Datenbank`) and other spellings (`Strasse`
+  finds `Straße`, and with `SearchFolding.german` `Mueller` finds `Müller`). It compares
+  search words with the index's own words (`fts5vocab`); the index doesn't change.
+  Exact rows come first, corrected ones are marked.
 
 ### Fixed
 

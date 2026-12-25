@@ -61,6 +61,8 @@ let package = Package(
         .library(name: "SQLiteSwiftJSON", targets: ["SQLiteSwiftJSON"]),
         // Vector search with SQLite-Vector; the engine is compiled in by the SQLiteVector trait.
         .library(name: "SQLiteSwiftVector", targets: ["SQLiteSwiftVector"]),
+        // Typo-tolerant search on top of FTS5; no trait and no dependency.
+        .library(name: "SQLiteSwiftSearch", targets: ["SQLiteSwiftSearch"]),
         // Logical changesets; SQLite's session extension is compiled in by the SQLiteChangesets trait.
         .library(name: "SQLiteSwiftChangesets", targets: ["SQLiteSwiftChangesets"]),
     ],
@@ -206,6 +208,16 @@ let package = Package(
                 "SQLiteSwift",
                 .target(name: "CSQLiteSwiftVector", condition: .when(traits: ["SQLiteVector"])),
             ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "SQLiteSwiftSearch",
+            dependencies: ["SQLiteSwift"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SQLiteSwiftSearchTests",
+            dependencies: ["SQLiteSwiftSearch", "SQLiteSwift", "SQLiteSwiftTesting"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .target(
