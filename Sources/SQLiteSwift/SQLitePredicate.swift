@@ -34,6 +34,7 @@ public struct SQLitePredicate: Sendable, Hashable {
         case jsonList(SQLiteIdentifier, SQLiteJSONPath, [SQLiteValue], negated: Bool)
         case jsonNull(SQLiteIdentifier, SQLiteJSONPath, negated: Bool)
         case jsonContains(SQLiteIdentifier, SQLiteJSONPath, SQLiteValue)
+        case jsonType(SQLiteIdentifier, SQLiteJSONPath, SQLiteJSONType?, negated: Bool)
     }
 
     let node: Node
@@ -145,6 +146,19 @@ public struct SQLitePredicate: Sendable, Hashable {
         SQLitePredicate(.jsonContains(column, path, value))
     }
 
+    /// `path` exists. JSON null counts as existing, unlike with ``isNotNull(_:path:)``.
+    public static func exists(_ column: SQLiteIdentifier, path: SQLiteJSONPath) -> SQLitePredicate {
+        SQLitePredicate(.jsonType(column, path, nil, negated: false))
+    }
+    /// `path` does not exist. JSON null counts as existing, unlike with ``isNull(_:path:)``.
+    public static func missing(_ column: SQLiteIdentifier, path: SQLiteJSONPath) -> SQLitePredicate {
+        SQLitePredicate(.jsonType(column, path, nil, negated: true))
+    }
+    /// `path` holds a value of this JSON type. Never NULL: a missing value has no type.
+    public static func hasType(_ column: SQLiteIdentifier, path: SQLiteJSONPath, _ type: SQLiteJSONType) -> SQLitePredicate {
+        SQLitePredicate(.jsonType(column, path, type, negated: false))
+    }
+
     /// The most values one ``isIn(_:_:)`` or ``notIn(_:_:)`` may list.
     public static let maxListCount = 1000
     /// The deepest nesting of ``and(_:)``, ``or(_:)`` and ``not(_:)``.
@@ -229,6 +243,10 @@ public struct SQLitePredicate: Sendable, Hashable {
             return "(\(target) \(negated ? "NOT IN" : "IN") (\(placeholders)))"
         case .jsonNull(let column, let path, let negated):
             return "(\(try path.target(column)) IS \(negated ? "NOT " : "")NULL)"
+        case .jsonType(let column, let path, let type, let negated):
+            let found = "json_type(\(try column.quoted()), \(try path.literal()))"
+            guard let type else { return "(\(found) IS \(negated ? "" : "NOT ")NULL)" }
+            return "(\(found) IS '\(type.rawValue)')"
         case .jsonContains(let column, let path, let value):
             guard value != .null else {
                 throw .invalidArgument("looking for NULL in \(column) at \(path); not supported")
@@ -345,11 +363,17 @@ extension SQLiteTransaction {
 
 // MARK: - JSON paths
 
+/// The type of a JSON value, as SQLite's `json_type` names it.
+public enum SQLiteJSONType: String, Sendable, Hashable, CaseIterable {
+    case null, `true`, `false`, integer, real, text, array, object
+}
+
 /// A path into a JSON value, for ``SQLitePredicate`` conditions on JSON columns.
 ///
 /// Only a safe subset of SQLite's JSON path syntax is accepted: `$`, followed by
-/// `.name` (a letter or `_`, then letters, digits or `_`) and `[index]` (decimal)
-/// steps, at most 256 characters. Examples: `$.status`, `$.owner.name`, `$.items[0].sku`.
+/// `.name` (a letter or `_`, then letters, digits or `_`), `."any name"` (without `"`,
+/// `\` and control characters) and `[index]` (decimal) steps, at most 256 bytes.
+/// Examples: `$.status`, `$.owner.name`, `$.items[0].sku`, `$."publish-date"`.
 /// Paths are checked when the predicate is rendered and then written into the SQL as
 /// a literal, which lets SQLite use an index on the same path; values are always bound.
 public struct SQLiteJSONPath: Sendable, Hashable, ExpressibleByStringLiteral, CustomStringConvertible {
@@ -383,6 +407,18 @@ public struct SQLiteJSONPath: Sendable, Hashable, ExpressibleByStringLiteral, Cu
             switch bytes[index] {
             case UInt8(ascii: "."):
                 index += 1
+                if index < bytes.count, bytes[index] == UInt8(ascii: "\"") {
+                    index += 1
+                    while index < bytes.count, bytes[index] != UInt8(ascii: "\"") {
+                        guard bytes[index] >= 32, bytes[index] != UInt8(ascii: "\\"), bytes[index] != 127 else {
+                            throw .invalidArgument("a quoted JSON path name holds no backslash or control character: \(path)")
+                        }
+                        index += 1
+                    }
+                    guard index < bytes.count else { throw .invalidArgument("a quoted JSON path name is not closed: \(path)") }
+                    index += 1
+                    continue
+                }
                 guard index < bytes.count, isLetter(bytes[index]) else {
                     throw .invalidArgument("a JSON path step .name starts with a letter or _: \(path)")
                 }
@@ -404,7 +440,8 @@ public struct SQLiteJSONPath: Sendable, Hashable, ExpressibleByStringLiteral, Cu
     /// The checked path as a SQL string literal.
     func literal() throws(SQLiteError) -> String {
         try validate()
-        return "'\(path)'"  // the grammar admits no quote
+        // Only a quoted name can hold an apostrophe.
+        return "'" + path.split(separator: "'", omittingEmptySubsequences: false).joined(separator: "''") + "'"
     }
 
     /// `"column" ->> 'path'`.

@@ -4,7 +4,7 @@
 ///
 /// Folding never changes the database or its index. It only decides which indexed
 /// words a search word is compared with.
-public enum SearchFolding: Sendable, Hashable {
+public enum SQLiteSearchFolding: Sendable, Hashable {
     /// Ignores case and the diacritics of Latin letters: `Café` equals `cafe`.
     /// `ß` equals `ss`, `æ` equals `ae` and `œ` equals `oe`.
     case standard
@@ -17,8 +17,8 @@ public enum SearchFolding: Sendable, Hashable {
     /// become equal this way, for example `Poet` and `Pot`.
     case german
 
-    /// The folded form of a word.
-    public func fold(_ word: String) -> String {
+    /// The folded form of a word, for tests.
+    func fold(_ word: String) -> String {
         var result = String.UnicodeScalarView()
         result.append(contentsOf: scalars(of: word))
         return String(result)
