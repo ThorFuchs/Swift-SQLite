@@ -22,12 +22,14 @@ OUT=Sources/CSQLiteSwiftIsolated
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# Keep these defines in step with `amalgamationDefines` in Package.swift.
+# Keep these defines in step with `isolatedEngineDefines` in Package.swift, including the
+# ones a trait adds: a renamed symbol that a build doesn't define has no effect.
 "$CC" -c -O0 -w \
   -DSQLITE_THREADSAFE=1 -DSQLITE_DQS=0 -DSQLITE_DEFAULT_MEMSTATUS=0 \
   -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_OMIT_DEPRECATED -DSQLITE_ENABLE_API_ARMOR \
   -DSQLITE_MAX_EXPR_DEPTH=1000 -DHAVE_USLEEP=1 -DSQLITE_ENABLE_FTS5 \
-  -DSQLITE_ENABLE_MATH_FUNCTIONS -DSQLITE_ENABLE_PERCENTILE -DSQLITE_ENABLE_RTREE -D_GNU_SOURCE \
+  -DSQLITE_ENABLE_MATH_FUNCTIONS -DSQLITE_ENABLE_PERCENTILE -DSQLITE_ENABLE_RTREE \
+  -DSQLITE_ENABLE_SESSION -DSQLITE_ENABLE_PREUPDATE_HOOK -D_GNU_SOURCE \
   -ISources/CSQLiteSwift/include Sources/CSQLiteSwift/sqlite3.c -o "$WORK/plain.o"
 
 # External definitions (text, data, BSS, read-only). Mach-O prefixes C names with "_".

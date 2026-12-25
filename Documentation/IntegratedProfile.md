@@ -31,7 +31,7 @@ for vector search, which is the point of the trait.
 | Vector and hybrid search | #66 | pass: fails explicitly (4, 5 ms) | pass (7, 17 ms) | With the trait: exact top-k equal to a Swift cosine reference, exact ties ordered by id, hybrid ranking equal to reciprocal rank fusion recomputed in Swift. Stale embeddings are counted and never ranked. Without it: `isAvailable` is false, declaring vector columns fails the open with `invalidConfiguration`, and a vector query is an error, never an empty result. |
 | Payload ranges | #70 | pass (4, 31 ms) | pass | A 3 MiB asset filled and read in 64 KiB parts through `withBlob`. Ranges past the end are refused, a changed row expires the handle, and a whole-value select stays within the default budget. |
 | Reconstruction | #71 | pass (5, 31 ms) | pass | After a deletion in the live store, the `backup(to:)` copy passes `integrity_check`, equals the recovery point row for row, and its rebuilt FTS5 index returns the same ranking. |
-| Logical changesets | #71 | hold | hold | The session extension isn't in the shipping engine (owner decision, see RecoveryAndChangesets.md). |
+| Logical changesets | #71 | hold | hold | The pinned revision has no session extension. Later revisions offer it behind the `SQLiteChangesets` trait (see RecoveryAndChangesets.md). |
 | Read-only sources | #72 | pass (22, 11 ms) | pass | An immutable sealed file, an in-memory image and a live source, all confined to declared tables. See below. |
 
 Release builds took 23 to 25 s from a clean scratch directory; the executable is
@@ -104,7 +104,7 @@ cross-process observation (live queries see only this process's writes), or a re
 
 - Only Linux x86_64 was measured. Apple platforms use the system SQLite in the default
   graph and need their own run of `run.sh`.
-- The held changeset scenario waits for an owner decision on the session extension.
+- The held changeset scenario needs a pin that has the `SQLiteChangesets` trait.
 - The adapter graphs always use their pins: pointing Swift-SQLite at a local path while
   an adapter names it by URL makes SwiftPM warn about an identity conflict.
 - Swift-KV-SQLite requires Swift-SQLite 1.7.0 exactly. A consumer that needs another

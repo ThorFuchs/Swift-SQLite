@@ -124,6 +124,10 @@ jobs:
         run: |
           Scripts/check-vector-engine.sh
           swift test --traits SQLiteVector --scratch-path .build/vector
+      - name: Changesets (SQLiteChangesets trait, session extension with prefixed symbols)
+        run: |
+          Scripts/check-changesets-engine.sh
+          swift test --traits SQLiteChangesets --scratch-path .build/changesets
       - name: Swift-JSON 1.x and 2.x (SwiftJSON trait, outside consumer)
         run: |
           Experiments/SwiftJSONCompatibility/run.sh --local

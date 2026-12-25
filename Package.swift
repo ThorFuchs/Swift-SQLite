@@ -37,6 +37,9 @@ let isolatedEngineDefines: [CSetting] = [
     .define("SQLITE_ENABLE_MATH_FUNCTIONS"),
     .define("SQLITE_ENABLE_PERCENTILE"),
     .define("SQLITE_ENABLE_RTREE"),
+    // The session extension needs both. Only the SQLiteChangesets trait turns them on.
+    .define("SQLITE_ENABLE_SESSION", .when(traits: ["SQLiteChangesets"])),
+    .define("SQLITE_ENABLE_PREUPDATE_HOOK", .when(traits: ["SQLiteChangesets"])),
     .define("_GNU_SOURCE", .when(platforms: [.linux])),
 ]
 
@@ -58,6 +61,8 @@ let package = Package(
         .library(name: "SQLiteSwiftJSON", targets: ["SQLiteSwiftJSON"]),
         // Vector search with SQLite-Vector; the engine is compiled in by the SQLiteVector trait.
         .library(name: "SQLiteSwiftVector", targets: ["SQLiteSwiftVector"]),
+        // Logical changesets; SQLite's session extension is compiled in by the SQLiteChangesets trait.
+        .library(name: "SQLiteSwiftChangesets", targets: ["SQLiteSwiftChangesets"]),
     ],
     // Every trait is off by default, so a consumer's dependency graph stays empty
     // unless it asks for a bridge.
@@ -74,6 +79,11 @@ let package = Package(
         .trait(
             name: "SQLiteVector",
             description: "Compile SQLite-Vector into the prefixed engine and register it on connections that declare vector columns (SQLiteSwiftVector).",
+            enabledTraits: ["IsolatedEngine"]
+        ),
+        .trait(
+            name: "SQLiteChangesets",
+            description: "Compile SQLite's session extension into the prefixed engine, to capture and apply logical changesets (SQLiteSwiftChangesets).",
             enabledTraits: ["IsolatedEngine"]
         ),
         .default(enabledTraits: []),
@@ -127,6 +137,15 @@ let package = Package(
             linkerSettings: [
                 .linkedLibrary("m", .when(platforms: [.linux])),
                 .linkedLibrary("pthread", .when(platforms: [.linux])),
+            ]
+        ),
+        // SQLite's session extension for Swift; without the trait it is empty.
+        .target(
+            name: "CSQLiteSwiftChangesets",
+            exclude: ["headers"],
+            cSettings: isolatedEngineDefines + [
+                .define("SQLITESWIFT_CHANGESETS", .when(traits: ["SQLiteChangesets"])),
+                .headerSearchPath("headers"),
             ]
         ),
         .target(
@@ -187,6 +206,20 @@ let package = Package(
                 "SQLiteSwift",
                 .target(name: "CSQLiteSwiftVector", condition: .when(traits: ["SQLiteVector"])),
             ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "SQLiteSwiftChangesets",
+            dependencies: [
+                "SQLiteSwift",
+                .target(name: "CSQLiteSwiftIsolated", condition: .when(traits: ["SQLiteChangesets"])),
+                .target(name: "CSQLiteSwiftChangesets", condition: .when(traits: ["SQLiteChangesets"])),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SQLiteSwiftChangesetsTests",
+            dependencies: ["SQLiteSwiftChangesets", "SQLiteSwift", "SQLiteSwiftTesting"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
