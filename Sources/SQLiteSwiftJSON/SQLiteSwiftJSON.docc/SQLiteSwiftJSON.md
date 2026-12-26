@@ -8,7 +8,7 @@ Enable the `SwiftJSON` trait to use this module; without it the module is empty 
 the package adds no dependencies:
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.8.0", traits: ["SwiftJSON"]),
+.package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.9.0", traits: ["SwiftJSON"]),
 // target: .product(name: "SQLiteSwiftJSON", package: "Swift-SQLite")
 ```
 
