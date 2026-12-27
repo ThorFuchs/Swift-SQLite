@@ -1,0 +1,118 @@
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Swift 6.2 · macOS, iOS and Linux</p>
+      <h1 id="hero-title">Know whether it was saved.</h1>
+      <p class="lead">Swift SQLite is a small foundation for stores you can rely on. It gives you one writer and several readers, a limit on every operation, and an honest answer to whether a write reached the disk. It adds no dependencies.</p>
+      <p class="actions">
+        <a class="button primary" href="#get-started">Get started</a>
+        <a class="button" href="SQLiteSwift/documentation/sqliteswift/">Documentation</a>
+      </p>
+      <dl class="release-facts" aria-label="Documented source">
+        <div><dt>Version</dt><dd>{{version_link}}</dd></div>
+        <div><dt>Commit</dt><dd><a href="{{repo_url}}/tree/{{sha}}"><code>{{sha_short}}</code></a></dd></div>
+        <div><dt>Licence</dt><dd><a href="{{repo_url}}/blob/{{sha}}/LICENSE">Apache 2.0</a></dd></div>
+      </dl>
+    </div>
+    <figure class="hero-art">
+      <svg viewBox="0 0 560 330" role="img" aria-label="Writes wait in a line for one writer. Reads share four readers. All of them use the same database file.">
+        <path class="art-line" d="M150 82H218M150 214H218M364 82C420 82 400 150 432 150M364 169C404 169 400 165 432 165M364 199C404 199 400 180 432 180M364 229C410 229 402 195 432 195M364 259C420 259 402 210 432 210"/>
+        <rect class="art-soft" x="16" y="56" width="134" height="52" rx="10"/><text x="83" y="87" text-anchor="middle">write { }</text>
+        <rect class="art-soft" x="16" y="188" width="134" height="52" rx="10"/><text x="83" y="219" text-anchor="middle">read { }</text>
+        <rect class="art-fill" x="218" y="56" width="146" height="52" rx="10"/><text class="art-on" x="291" y="87" text-anchor="middle">writer</text>
+        <rect class="art-box" x="218" y="156" width="146" height="26" rx="8"/><rect class="art-box" x="218" y="186" width="146" height="26" rx="8"/><rect class="art-box" x="218" y="216" width="146" height="26" rx="8"/><rect class="art-box" x="218" y="246" width="146" height="26" rx="8"/>
+        <text x="291" y="174" text-anchor="middle">reader 1</text><text x="291" y="204" text-anchor="middle">reader 2</text><text x="291" y="234" text-anchor="middle">reader 3</text><text x="291" y="264" text-anchor="middle">reader 4</text>
+        <path class="art-soft" d="M432 130c0-14 25-24 56-24s56 10 56 24v100c0 14-25 24-56 24s-56-10-56-24z"/><path class="art-line" d="M432 130c0 14 25 24 56 24s56-10 56-24"/>
+        <text x="488" y="200" text-anchor="middle">SQLite</text>
+        <text class="art-label" x="16" y="312">Every connection works on a thread of its own.</text>
+      </svg>
+    </figure>
+  </div>
+</section>
+
+<section class="band alt" id="get-started" aria-labelledby="start-title">
+  <div class="wrap">
+    <h2 id="start-title">Get started</h2>
+    <p class="section-lead">Open a database, write in a transaction, and let two workers compete for the same task.</p>
+    <div class="steps">
+      <div>
+        <h3>1. Add the package</h3>
+        {{code|install|Package.swift|.package(url: "{{repo_url}}.git", from: "{{version}}")
+
+// in your target
+.product(name: "SQLiteSwift", package: "Swift-SQLite")}}
+        <h3>2. Read the result</h3>
+        <p>The second worker comes too late and learns that. Nothing is overwritten. The query without an end stops after 50 milliseconds.</p>
+        {{output|store-out|Output with {{version}}|store}}
+      </div>
+      {{file|store-code|main.swift|Example/Sources/Store/main.swift}}
+    </div>
+  </div>
+</section>
+
+<section class="band" id="guarantees" aria-labelledby="guarantees-title">
+  <div class="wrap">
+    <h2 id="guarantees-title">What you can count on</h2>
+    <p class="section-lead">Swift SQLite says what happened, also when something goes wrong.</p>
+    <div class="table-wrap">
+    <table class="facts-table">
+      <thead><tr><th scope="col">Situation</th><th scope="col">What you get</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">A write returns</th><td>It is committed and synced to disk. On Apple platforms this includes the cache of the drive.</td></tr>
+        <tr><th scope="row">A write throws</th><td>Nothing was saved. The one exception has its own error, <code>commitOutcomeUnknown</code>, and <code>resolveCommit</code> finds out with a fresh read.</td></tr>
+        <tr><th scope="row">Someone else was faster</th><td>A result that names the current version. Your store decides what to do.</td></tr>
+        <tr><th scope="row">A query takes too long</th><td>It stops at the limit you set. Rows and bytes have limits too, and a result is never cut off silently.</td></tr>
+        <tr><th scope="row">A task is cancelled</th><td>SQLite is interrupted and the transaction rolls back.</td></tr>
+        <tr><th scope="row">The file is newer than your app</th><td>It is refused and stays untouched.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">Look elsewhere if you want a query builder with associations, generated schemas or iCloud sync. You write the SQL yourself here. The package isn't related to SQLite.swift.</p>
+  </div>
+</section>
+
+<section class="band alt" id="search" aria-labelledby="search-title">
+  <div class="wrap">
+    <h2 id="search-title">Search that forgives typing errors</h2>
+    <p class="section-lead">Describe the index once. It then finds words, their beginnings, parts of them and misspelled ones, and says which it was. Every write keeps the index current.</p>
+    <div class="pair">
+      {{file|search-code|main.swift|Example/Sources/Search/main.swift}}
+      <div>
+        {{output|search-out|Output with {{version}}|search}}
+        <p>Filters apply before the limit, so a page is full whenever enough rows match. With the <code>SQLiteVector</code> trait, the same search can also use embeddings that your app creates.</p>
+        <p class="links"><a href="SQLiteSwiftSearch/documentation/sqliteswiftsearch/">More about search</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="testing" aria-labelledby="testing-title">
+  <div class="wrap">
+    <h2 id="testing-title">Test your own store</h2>
+    <p class="section-lead">The conformance kit runs its checks against your migrations and your settings. It fills the disk, holds locks and recovers from a crash in the middle of a write.</p>
+    <div class="pair">
+      {{file|kit-code|main.swift|Example/Sources/Conformance/main.swift}}
+      {{output|kit-out|Output with {{version}}|conformance}}
+    </div>
+    <p class="links"><a href="SQLiteSwiftTesting/documentation/sqliteswifttesting/testingyourstore/">Use the kit in your tests</a></p>
+  </div>
+</section>
+
+<section class="band alt" id="documentation" aria-labelledby="docs-title">
+  <div class="wrap">
+    <h2 id="docs-title">Documentation</h2>
+    <p class="section-lead">Start with <code>SQLiteSwift</code>. Add the other modules when you need them.</p>
+    <ul class="modules">
+      <li><a class="name" href="SQLiteSwift/documentation/sqliteswift/">SQLiteSwift</a><p>Connections, transactions, migrations and limits.</p><p class="more"><a href="SQLiteSwift/documentation/sqliteswift/gettingstarted/">Getting started</a> · <a href="SQLiteSwift/documentation/sqliteswift/readingsources/">Reading other databases</a></p></li>
+      <li><a class="name" href="SQLiteSwiftModels/documentation/sqliteswiftmodels/">SQLiteSwiftModels</a><p>Typed records and a stream of committed changes.</p><p class="more"><a href="SQLiteSwiftModels/documentation/sqliteswiftmodels/definingrecords/">Defining records</a></p></li>
+      <li><a class="name" href="SQLiteSwiftModelContext/documentation/sqliteswiftmodelcontext/">SQLiteSwiftModelContext</a><p>Observable records for editing in an app.</p><p class="more"><a href="SQLiteSwiftModelContext/documentation/sqliteswiftmodelcontext/editingwithacontext/">Editing with a context</a></p></li>
+      <li><a class="name" href="SQLiteSwiftSearch/documentation/sqliteswiftsearch/">SQLiteSwiftSearch</a><p>Text search with typing errors, parts of words and filters.</p></li>
+      <li><a class="name" href="SQLiteSwiftVector/documentation/sqliteswiftvector/">SQLiteSwiftVector</a><p>Search by the distance between embeddings.</p></li>
+      <li><a class="name" href="SQLiteSwiftJSON/documentation/sqliteswiftjson/">SQLiteSwiftJSON</a><p>Exact JSON values from Swift-JSON in your records.</p></li>
+      <li><a class="name" href="SQLiteSwiftServer/documentation/sqliteswiftserver/">SQLiteSwiftServer</a><p>Metrics, tracing, logging and a clean shutdown.</p></li>
+      <li><a class="name" href="SQLiteSwiftChangesets/documentation/sqliteswiftchangesets/">SQLiteSwiftChangesets</a><p>Record changes and apply them to another database.</p></li>
+      <li><a class="name" href="SQLiteSwiftTesting/documentation/sqliteswifttesting/">SQLiteSwiftTesting</a><p>The conformance kit, injected faults and test helpers.</p><p class="more"><a href="SQLiteSwiftTesting/documentation/sqliteswifttesting/testingyourstore/">Testing your store</a></p></li>
+    </ul>
+    <p class="note">Working with a coding agent? The repository has a <a href="{{repo_url}}/blob/{{sha}}/Documentation/AgentDeveloperKit.md">developer kit</a> with recipes that are compiled in CI.</p>
+  </div>
+</section>

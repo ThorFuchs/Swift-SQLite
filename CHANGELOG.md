@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- A [documentation website](https://thorfuchs.github.io/Swift-SQLite/) with guides, examples and the API
+  reference of every module.
+
 ## 1.9.0 — 2026-12-25
 
 New is one search over words, parts of words, typing errors and meaning, with typed
