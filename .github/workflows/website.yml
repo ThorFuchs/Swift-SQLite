@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # The release tags decide what is documented.
       - run: apt-get update && apt-get install -y --no-install-recommends python3
-      - uses: ThorFuchs/github/docs-site@c274f017c986f3e1f170e3a833cfe00c17550184
+      - uses: ThorFuchs/github/docs-site@3ca7d6ff209b8bcb970d80b3b99c390a4d6ef178
         with:
           design: Documentation/Site
 
