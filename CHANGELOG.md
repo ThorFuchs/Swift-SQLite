@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- A late cancellation could interrupt rollback and leave the connection inside a
+  transaction. Protect transaction cleanup so the next operation can start normally.
+
 ## 1.9.0 — 2026-12-25
 
 New is one search over words, parts of words, typing errors and meaning, with typed
