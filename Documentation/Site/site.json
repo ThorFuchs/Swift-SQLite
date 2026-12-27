@@ -1,0 +1,19 @@
+{
+  "repository": "Swift-SQLite",
+  "name": "SQLite",
+  "title": "Swift SQLite: durable storage for Swift concurrency",
+  "description": "SQLite for Swift concurrency. One writer, many readers, a limit on every operation, and an honest answer to whether a write was saved.",
+  "family": "storage",
+  "mark": "M7.500 9.500c0-2 3.800-3.500 8.500-3.500s8.500 1.500 8.500 3.500-3.800 3.500-8.500 3.500-8.500-1.500-8.500-3.500zM7.500 9.500v13c0 2 3.800 3.500 8.500 3.500s8.500-1.500 8.500-3.500v-13M7.500 16c0 2 3.800 3.500 8.500 3.500s8.500-1.500 8.500-3.500",
+  "nav": [["#get-started", "Get started"], ["#guarantees", "Guarantees"], ["#search", "Search"], ["#testing", "Testing"], ["#documentation", "Documentation"]],
+  "docs": {
+    "command": ["Scripts/build-docs.sh"],
+    "archives": ".build/docs",
+    "modules": ["SQLiteSwift", "SQLiteSwiftModels", "SQLiteSwiftModelContext", "SQLiteSwiftSearch", "SQLiteSwiftVector", "SQLiteSwiftJSON", "SQLiteSwiftServer", "SQLiteSwiftChangesets", "SQLiteSwiftTesting"]
+  },
+  "outputs": {
+    "store": ["swift", "run", "-q", "--package-path", "Documentation/Site/Example", "Store"],
+    "search": ["swift", "run", "-q", "--package-path", "Documentation/Site/Example", "Search"],
+    "conformance": ["swift", "run", "-q", "--package-path", "Documentation/Site/Example", "Conformance"]
+  }
+}

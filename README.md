@@ -9,6 +9,7 @@
 <!-- swift-banner:end -->
 
 [![Release](https://img.shields.io/github/v/release/ThorFuchs/Swift-SQLite?include_prereleases&sort=semver)](https://github.com/ThorFuchs/Swift-SQLite/releases)
+[![Documentation](https://img.shields.io/badge/documentation-website-883443)](https://thorfuchs.github.io/Swift-SQLite/)
 [![Native CI](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/native.yml/badge.svg)](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/native.yml)
 [![Linux CI](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/linux.yml/badge.svg)](https://github.com/ThorFuchs/Swift-SQLite/actions/workflows/linux.yml)
 [![Swift 6.2+](https://img.shields.io/badge/Swift-6.2+-F05138.svg)](https://www.swift.org)
@@ -32,8 +33,7 @@ connections, transactions, migrations and the hard edges.
   tests.
 - **Developer kit** for coding agents: a `swift-sqlite` skill with compiled recipes.
 
-> **Status:** stable since 1.0.0; the current release is 1.5.1. Only a major release
-> may break source compatibility.
+> **Status:** stable since 1.0.0. Only a major release may break source compatibility.
 
 ```swift
 import SQLiteSwift
@@ -241,6 +241,8 @@ Guides: [Defining records](Sources/SQLiteSwiftModels/SQLiteSwiftModels.docc/Defi
 
 ## Documentation
 
+- [Website](https://thorfuchs.github.io/Swift-SQLite/): guides, examples with their output and
+  the API reference of every module, for the newest release.
 - [Getting Started](Sources/SQLiteSwift/SQLiteSwift.docc/GettingStarted.md):
   migrations, reads and writes, compare-and-set, pagination, limits, commit
   outcomes and errors.
