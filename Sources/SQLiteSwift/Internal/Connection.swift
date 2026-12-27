@@ -102,6 +102,7 @@ struct InterruptibleHandle: @unchecked Sendable {
 }
 
 struct InterruptState: Sendable {
+    /// The job that may be interrupted. Nil during transaction cleanup.
     var current: SQLiteJobToken?
     var handle: InterruptibleHandle?
 }
@@ -254,11 +255,21 @@ final class SQLiteConnectionCore: @unchecked Sendable {
         if let stop = pendingStop() { throw stop }
     }
 
-    /// Runs SQLiteSwift's own SQL with the operation budget suspended, so an
-    /// operation that already decided to finish is not stopped half-way.
+    /// Finish transaction control without a progress stop or a late sqlite3_interrupt.
+    /// Cancellation latches the token before taking the interrupt lock. The worker
+    /// can already be rolling back when the cancellation handler reaches that lock.
     func execFinishing(_ sql: String) throws(SQLiteError) {
+        let current = interrupt.withLock { state in
+            let token = state.current
+            state.current = nil
+            return token
+        }
         budgetSuspended = true
-        defer { budgetSuspended = false }
+        defer {
+            budgetSuspended = false
+            // A savepoint may be followed by more work in this same job.
+            interrupt.withLock { $0.current = current }
+        }
         try execInternal(sql)
     }
 
@@ -408,11 +419,7 @@ final class SQLiteConnectionCore: @unchecked Sendable {
     /// Rolls back an open transaction, ignoring errors (used on failure paths).
     func rollbackIfNeeded() {
         guard let db, sqlite3_get_autocommit(db) == 0 else { return }
-        internalStatement = true
-        budgetSuspended = true
-        sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
-        internalStatement = false
-        budgetSuspended = false
+        try? execFinishing("ROLLBACK")
     }
 
     // MARK: User statements

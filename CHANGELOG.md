@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- A late cancellation could interrupt rollback and leave the connection inside a
+  transaction. Protect transaction cleanup so the next operation can start normally.
+
 ### Added
 
 - A [documentation website](https://thorfuchs.github.io/Swift-SQLite/) with guides, examples and the API
