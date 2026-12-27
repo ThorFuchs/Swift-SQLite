@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   linux:
     name: Document consumer / Linux x86_64
@@ -30,6 +34,7 @@ jobs:
           swift test
 
   macos:
+    needs: [linux]
     name: Document consumer / macOS
     runs-on: macos-26
     timeout-minutes: 45
@@ -51,3 +56,17 @@ jobs:
         run: |
           swift run DocumentExample
           swift test
+
+  platform-result:
+    name: Document consumer qualification
+    needs: [linux, macos]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require each applicable check
+        env:
+          PASSED: >-
+            ${{ needs.linux.result == 'success' &&
+                needs.macos.result == 'success' }}
+        run: test "$PASSED" = true

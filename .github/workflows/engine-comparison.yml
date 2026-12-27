@@ -13,8 +13,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: engine-comparison-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   linux:
     name: Engine comparison / Linux ${{ matrix.architecture }}
@@ -44,6 +44,7 @@ jobs:
           path: .build/engine-comparison/
 
   macos:
+    needs: [linux]
     name: Engine comparison / macOS arm64
     runs-on: xcode-27
     timeout-minutes: 45
@@ -61,3 +62,17 @@ jobs:
           include-hidden-files: true
           retention-days: 30
           path: .build/engine-comparison/
+
+  platform-result:
+    name: Comparison qualification
+    needs: [linux, macos]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require each applicable check
+        env:
+          PASSED: >-
+            ${{ needs.linux.result == 'success' &&
+                needs.macos.result == 'success' }}
+        run: test "$PASSED" = true

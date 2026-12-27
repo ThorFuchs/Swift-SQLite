@@ -18,12 +18,23 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: apple-runtime-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 jobs:
+  amalgamation:
+    name: Verify SQLite sources before Apple builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: Scripts/verify-amalgamation.sh
+
   ios:
+    needs: [amalgamation]
     name: iOS simulator / ${{ matrix.name }}
     runs-on: xcode-27
     timeout-minutes: 60
@@ -53,6 +64,7 @@ jobs:
           path: .build/ios-runtime/
 
   consumer:
+    needs: [amalgamation]
     name: Integrated consumer / macOS
     runs-on: xcode-27
     timeout-minutes: 45
@@ -72,3 +84,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           path: Experiments/IntegratedConsumer/reports/
+
+  platform-result:
+    name: Apple runtime qualification
+    needs: [amalgamation, ios, consumer]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require each applicable check
+        env:
+          PASSED: >-
+            ${{ needs.amalgamation.result == 'success' &&
+                needs.ios.result == 'success' &&
+                needs.consumer.result == 'success' }}
+        run: test "$PASSED" = true
