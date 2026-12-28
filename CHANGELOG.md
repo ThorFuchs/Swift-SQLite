@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- A new release now updates the documentation website by itself.
+
 ## 1.9.1 — 2026-12-28
 
 Fixes a connection that could stay inside a transaction after a cancelled write.
