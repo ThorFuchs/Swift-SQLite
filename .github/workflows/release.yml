@@ -3,6 +3,9 @@
 # To release, merge a pull request that changes VERSION, once its checks are green. On the
 # push to main this workflow creates the tag on that commit and a GitHub release with the section of
 # CHANGELOG.md for the version. If the tag exists, it does nothing.
+#
+# A release made with the workflow token starts no other workflow, so the last step starts
+# website.yml itself. That builds the website for the new release.
 name: Release
 
 on:
@@ -13,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # start website.yml
 
 concurrency:
   group: release
@@ -28,6 +32,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Create the tag and the release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -47,3 +52,9 @@ jobs:
             exit 1
           fi
           gh release create "$version" --target "$GITHUB_SHA" --title "$version" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+      - name: Update the website
+        if: steps.release.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main

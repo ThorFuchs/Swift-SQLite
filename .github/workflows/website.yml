@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   # GitHub Pages accepts deployments from main only, so a release starts a run there.
+  # This is for releases made by hand. release.yml starts the run itself.
   release:
     name: Start for the release
     if: github.event_name == 'release'
