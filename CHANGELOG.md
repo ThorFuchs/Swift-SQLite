@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.9.2 — 2026-12-28
+
+Fixes a database that could stop answering when a waiting task was cancelled.
+The API is unchanged from 1.9.1.
+
 ### Fixed
 
 - A database could stop answering for good when a task was cancelled at the moment its
