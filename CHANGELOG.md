@@ -2,12 +2,17 @@
 
 ## Unreleased
 
+## 1.9.1 — 2026-12-28
+
+Fixes a connection that could stay inside a transaction after a cancelled write.
+The API is unchanged from 1.9.0.
+
 ### Fixed
 
 - A late cancellation could interrupt rollback and leave the connection inside a
   transaction. Protect transaction cleanup so the next operation can start normally.
 
-### Added
+### Documentation
 
 - A [documentation website](https://thorfuchs.github.io/Swift-SQLite/) with guides, examples and the API
   reference of every module.
