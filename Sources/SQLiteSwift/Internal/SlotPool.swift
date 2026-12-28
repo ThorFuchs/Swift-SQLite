@@ -5,6 +5,10 @@
 /// Callers wait in FIFO order. A waiting caller whose task is cancelled leaves the
 /// queue with ``SQLiteError/Code/interrupted``. ``drain()`` closes the pool: waiters fail
 /// with ``SQLiteError/Code/closed`` and it returns once every slot is back.
+///
+/// Continuations are resumed only after the lock is released. Resuming one takes its
+/// task's internal lock, and a cancellation handler runs with that lock held and takes
+/// this one, so resuming under the lock can deadlock.
 final class SQLiteSlotPool: Sendable {
     private struct Waiter {
         let id: UInt64
@@ -95,60 +99,52 @@ final class SQLiteSlotPool: Sendable {
         }
         let result: Result<Int, SQLiteError> = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                state.withLock { state in
-                    if state.closed {
-                        continuation.resume(returning: .failure(.closed))
-                    } else if Task.isCancelled {
-                        continuation.resume(returning: .failure(.interrupted))
-                    } else if let slot = state.free.popLast() {
-                        continuation.resume(returning: .success(slot))
-                    } else {
-                        state.waiters.append(Waiter(id: id, continuation: continuation))
-                    }
+                let ready = state.withLock { state -> Result<Int, SQLiteError>? in
+                    if state.closed { return .failure(.closed) }
+                    if Task.isCancelled { return .failure(.interrupted) }
+                    if let slot = state.free.popLast() { return .success(slot) }
+                    state.waiters.append(Waiter(id: id, continuation: continuation))
+                    return nil
                 }
+                if let ready { continuation.resume(returning: ready) }
             }
         } onCancel: {
-            state.withLock { state in
-                if let index = state.waiters.firstIndex(where: { $0.id == id }) {
-                    let waiter = state.waiters.remove(at: index)
-                    waiter.continuation.resume(returning: .failure(.interrupted))
-                }
+            let waiter = state.withLock { state -> Waiter? in
+                guard let index = state.waiters.firstIndex(where: { $0.id == id }) else { return nil }
+                return state.waiters.remove(at: index)
             }
+            waiter?.continuation.resume(returning: .failure(.interrupted))
         }
         return result
     }
 
     func release(_ slot: Int) {
-        state.withLock { state in
+        let (waiter, drain) = state.withLock { state -> (Waiter?, CheckedContinuation<Void, Never>?) in
             if !state.closed, !state.waiters.isEmpty {
-                let waiter = state.waiters.removeFirst()
-                waiter.continuation.resume(returning: .success(slot))
-                return
+                return (state.waiters.removeFirst(), nil)  // the slot passes on; stays in use
             }
             state.free.append(slot)
-            if state.closed, state.free.count == state.capacity, let drain = state.drainWaiter {
-                state.drainWaiter = nil
-                drain.resume()
-            }
+            guard state.closed, state.free.count == state.capacity else { return (nil, nil) }
+            defer { state.drainWaiter = nil }
+            return (nil, state.drainWaiter)
         }
+        waiter?.continuation.resume(returning: .success(slot))
+        drain?.resume()
     }
 
     /// Closes the pool and waits until every slot has been released.
     func drain() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            state.withLock { state in
+            let (waiters, isDrained) = state.withLock { state -> ([Waiter], Bool) in
                 state.closed = true
                 let waiters = state.waiters
                 state.waiters.removeAll()
-                for waiter in waiters {
-                    waiter.continuation.resume(returning: .failure(.closed))
-                }
-                if state.free.count == state.capacity {
-                    continuation.resume()
-                } else {
-                    state.drainWaiter = continuation
-                }
+                let isDrained = state.free.count == state.capacity
+                if !isDrained { state.drainWaiter = continuation }
+                return (waiters, isDrained)
             }
+            for waiter in waiters { waiter.continuation.resume(returning: .failure(.closed)) }
+            if isDrained { continuation.resume() }
         }
     }
 

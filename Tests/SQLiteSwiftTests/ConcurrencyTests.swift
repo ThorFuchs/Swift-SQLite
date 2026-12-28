@@ -116,6 +116,28 @@ struct ConcurrencyTests {
         }
     }
 
+    @Test("Waiters cancelled while their slot arrives don't block the pool")
+    func cancelWhileSlotArrives() async throws {
+        // Waking a waiter takes its task's lock, and cancelling that task takes the pool's
+        // lock. Both at once must not wait for each other, so many tasks try it.
+        let pool = SQLiteSlotPool(capacity: 1)
+        for _ in 0..<2_000 {
+            await withTaskGroup(of: Void.self) { group in
+                for _ in 0..<8 {
+                    group.addTask {
+                        guard let slot = try? await pool.acquire() else { return }
+                        await Task.yield()
+                        pool.release(slot)
+                    }
+                }
+                await group.next()
+                group.cancelAll()
+            }
+        }
+        #expect(pool.inUse == 0 && pool.waiting == 0)
+        await pool.drain()
+    }
+
     @Test("Cancellation during a busy wait ends the wait early with .interrupted")
     func cancelDuringBusyWait() async throws {
         try await withDatabase { database, directory in

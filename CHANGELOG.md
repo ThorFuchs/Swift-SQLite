@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- A database could stop answering for good when a task was cancelled at the moment its
+  turn for a connection came. The pool woke waiting tasks while it held its own lock, and
+  the cancellation handler of the same task waited for that lock. Many short reads that
+  are cancelled early, such as those of cells in a fast scrolling list, could trigger it.
 - A new release now updates the documentation website by itself.
 
 ## 1.9.1 — 2026-12-28
